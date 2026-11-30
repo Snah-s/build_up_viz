@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build Up Viz — Possession player</title>
+<meta name="description" content="Who has the ball? A frame-by-frame possession model replayed against the truth on open Bundesliga tracking data.">
+<link rel="stylesheet" href="style.css?v=dev">
+</head>
+<body class="mode-video">
+<header class="top">
+  <div class="brand">Build Up <span>Viz</span></div>
+  <p class="tag">Who has the ball? A possession model, replayed frame by frame.</p>
+</header>
+
+<main>
+  <nav class="toolbar" aria-label="Mode and match selection">
+    <div class="mode-tabs" role="tablist" aria-label="View mode">
+      <button type="button" role="tab" id="tab-video" data-mode="video" aria-selected="true" class="on">Video mode</button>
+      <button type="button" role="tab" id="tab-tracking" data-mode="tracking" aria-selected="false">Only tracking</button>
+      <button type="button" role="tab" id="tab-tech" data-mode="tech" aria-selected="false">How it works</button>
+    </div>
+    <div id="match-pills" class="match-pills" role="group" aria-label="Matches"></div>
+  </nav>
+
+  <div id="player-view">
+    <section class="match" aria-label="Match">
+      <h1 id="title">Loading…</h1>
+      <p id="subtitle" class="muted"></p>
+    </section>
+
+    <section class="stage">
+      <div class="pitch-wrap">
+        <canvas id="pitch" aria-label="Animated pitch with player and ball positions"></canvas>
+        <div id="tip" class="tip" hidden></div>
+      </div>
+
+      <aside class="panel">
+        <div class="clock"><span id="clock">00:00</span> <span id="half" class="muted"></span></div>
+
+        <dl class="now">
+          <dt>Truth</dt><dd><span id="now-truth" class="chip">–</span></dd>
+          <dt>Model</dt><dd><span id="now-model" class="chip">–</span></dd>
+        </dl>
+        <p id="agree" class="agree"></p>
+
+        <div class="legend" id="legend"></div>
+      </aside>
+
+      <div id="video" class="video" hidden>
+        <div id="yt"></div>
+        <p class="video-note"><span id="video-note"></span>
+          <button id="video-watch" hidden>▶ Watch this moment</button></p>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Playback">
+      <button id="play" class="play" aria-label="Play">▶</button>
+      <div class="speeds" role="group" aria-label="Speed">
+        <button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button
+          data-speed="4">4×</button><button data-speed="8">8×</button><button data-speed="16">16×</button>
+      </div>
+      <div class="jumps">
+        <button id="prev-miss" title="Previous disagreement">◀ miss</button>
+        <button id="next-miss" title="Next disagreement (≥ 1 s)">miss ▶</button>
+      </div>
+      <div class="views" role="group" aria-label="Tracking shown">
+        <button data-view="clean" class="on" title="Sportec Open DFL tracking as published">Clean data</button><button
+          data-view="seen" title="The degraded copy the model's predictions were made on">Model's input</button>
+      </div>
+      <p class="keys muted">Space play · ← → 5 s · Shift 30 s · click the timelines to seek</p>
+    </section>
+
+    <p id="seen-note" class="seen-note" hidden></p>
+    <section class="timelines">
+      <canvas id="overview" aria-label="Whole-match possession: truth, model and disagreements"></canvas>
+      <canvas id="detail" aria-label="Ninety seconds around the playhead, with the model's probabilities"></canvas>
+    </section>
+
+    <section id="sync" class="sync" hidden>
+      <h2>Sync mode <span id="marks-count" class="muted"></span></h2>
+      <ol class="steps">
+        <li>Play the video to the start of a live cut and pause it.</li>
+        <li>Put the pitch on the same moment: type the TV clock and press Go, then fine-tune with
+          <kbd>,</kbd> <kbd>.</kbd> (0.2 s, with Shift 1 s).</li>
+        <li>Press <kbd>L</kbd>: live from here. Where a replay, studio shot or graphic starts, pause and press
+          <kbd>N</kbd>: not live from here.</li>
+        <li>Marks are kept in this browser. When done, download the file and save it as
+          <code>site/data/sync/&lt;video id&gt;.json</code>. "Reset to file" drops the browser copy.</li>
+      </ol>
+      <div class="sync-row">
+        <label>TV clock <select id="sync-half"><option value="1">1st half</option><option value="2">2nd half</option></select>
+          <input id="sync-clock" placeholder="67:42" size="7" inputmode="numeric"></label>
+        <button id="sync-go">Go</button>
+        <button id="mark-live">L · live from here</button>
+        <button id="mark-off">N · not live from here</button>
+        <button id="sync-download">Download</button>
+        <button id="sync-copy">Copy JSON</button>
+        <button id="sync-clear">Reset to file</button>
+      </div>
+      <ol id="marks" class="marks"></ol>
+      <h3>Match events <span class="muted">DFL event feed, put on the tracking clock. Click one to move the pitch there,
+        and the video too when that moment is in a live cut: if the video shows something else, the marks around it are off.</span></h3>
+      <ol id="events" class="events"></ol>
+    </section>
+  </div>
+
+  <article id="tech-view" class="tech" hidden>
+    <header class="tech-head">
+      <p class="eyebrow">Technical overview · More than a Hack 2027 (Phase 1: Ball Possession)</p>
+      <h1>Ball possession from automatic tracking</h1>
+      <p class="lead">We label every 25 Hz frame as home possession (<code>H</code>), away possession
+        (<code>A</code>), dead ball (<code>D</code>) or no answer (<code>X</code>). Two gradient-boosted
+        heads estimate whether the ball is alive and which team owns it, a Transformer + Bi-LSTM owner head
+        strengthens the second, and a four-state hidden semi-Markov model decodes whole possessions.
+        Everything trained or tuned uses only the seven open Sportec DFL matches, degraded to resemble
+        automatic tracking; on the challenge game the model is only run.</p>
+      <div class="kpi-grid">
+        <div class="kpi"><b>0.665</b><span>DFL bench spellF1 <small>(vs 0.182 baseline)</small></span></div>
+        <div class="kpi"><b>0.890</b><span>DFL bench macroF1 <small>(vs 0.484 baseline)</small></span></div>
+        <div class="kpi"><b>0.752</b><span>Public 5-min spellF1 <small>(bootstrap 0.56–0.91)</small></span></div>
+        <div class="kpi"><b>71</b><span>Team-symmetric features <small>(37 sym + 34 antisym)</small></span></div>
+      </div>
+    </header>
+
+    <section class="tech-sec">
+      <h2>1. Diagnosis &amp; design principles</h2>
+      <p><strong>spellF1</strong> treats each possession — a maximal contiguous run of <code>H</code> or
+        <code>A</code> — as one object matched by temporal IoU. A single flicker inside a possession splits it
+        into three objects, and <code>X</code> is replaced by the previous label before scoring. The
+        organisers' baseline predicts <strong>131 possessions</strong> on the public window where there are
+        only <strong>17</strong>, and marks <code>D</code> whenever the ball is missing (41% of graded frames,
+        mostly in live play). The largest gain therefore comes from modelling possession as a coherent sequence:</p>
+      <ol class="principles">
+        <li><strong>Factor the decision:</strong> separate <em>is the ball alive?</em> from <em>which team owns it?</em> and join both in one sequence decoder with minimum durations.</li>
+        <li><strong>Treat missing ball as signal:</strong> tracking loses the ball in aerial balls, crowds and stoppages, so missingness is informative, not random.</li>
+        <li><strong>Zero leakage:</strong> train and tune exclusively on degraded external DFL matches; only run inference on the challenge match.</li>
+        <li><strong>Exact team symmetry:</strong> swapping home and away swaps the predictions by construction, eliminating home bias.</li>
+      </ol>
+      <figure class="tech-fig">
+        <img src="figures/pipeline.svg" alt="End-to-end pipeline trained on the DFL bench and run on the challenge match">
+        <figcaption><strong>Pipeline.</strong> Everything is trained and tuned on the degraded DFL bench (top);
+          on the challenge match it is only run (bottom). The video branch (purple) fills only frames where
+          tracking has no ball.</figcaption>
+      </figure>
+    </section>
+
+    <section class="tech-sec">
+      <h2>2. Per-frame features (71) &amp; gradient-boosted heads</h2>
+      <p>Features depend only on team membership — never track IDs — so the exact same code runs on the bench
+        and the challenge game, with centred multi-scale windows (0.5–10 s) that ignore missing values.</p>
+      <div class="two-col">
+        <div class="card">
+          <h3>37 Symmetric features</h3>
+          <p class="muted">Invariant when teams are swapped.</p>
+          <ul>
+            <li>Ball visibility, time since last seen &amp; time until next seen, ball speed, distance outside the pitch of last/next seen ball.</li>
+            <li>Nearest-player distance, players within 10 m, duel indicators, collective player speed (dead-ball cue).</li>
+            <li>Touch detection (ball velocity jump &gt; 4 m/s within 2 m of a player) and restart geometry: throw-in, corner, goal kick, kick-off.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>34 Antisymmetric features</h3>
+          <p class="muted">Flip sign when teams are swapped.</p>
+          <ul>
+            <li>Nearest home minus nearest away distance to the ball and to its last/next seen positions.</li>
+            <li>Territory, team speed, team of last/next touch, and set-piece team cues.</li>
+            <li>5 s past-versus-future contrasts to pinpoint possession switches, plus Fernandez–Bornn pitch control <code>2σ(I_home − I_away) − 1</code>.</li>
+          </ul>
+        </div>
+      </div>
+      <p>Two <code>HistGradientBoostingClassifier</code> heads (200 iterations, 31 leaves, L2 = 1) are trained
+        every 5th frame on the degraded bench: <code>q = P(alive)</code> uses the symmetric block plus absolute
+        antisymmetric features; <code>r = P(home | alive)</code> sees every live frame twice (normal with label
+        <code>y</code>, and negated antisymmetric block with <code>1 − y</code>).</p>
+    </section>
+
+    <section class="tech-sec">
+      <h2>3. Neural owner head (Transformer + Bi-LSTM)</h2>
+      <p>At 5 fps, a ball token (6 features, including visibility and recency) and up to 14 player tokens per
+        team (7 features, nearest to the ball first) are embedded by an MLP (<code>d = 64</code>) with a team
+        embedding. A single 4-head Transformer layer attends across all tokens; the ball token and each team's
+        mean token then feed a bidirectional LSTM over 10 s windows. The logit
+        <code>½[f(x) − f(swap x)]</code> is antisymmetric by construction.</p>
+      <p>Trained on the degraded DFL bench only (AdamW, one-cycle, 15 epochs, random team swaps and pitch
+        mirroring), three seeds are averaged and blended with the boosted head in log-odds
+        (<code>w = 0.75</code>, selected out-of-fold; every <code>w &gt; 0</code> improved all 7 matches).</p>
+      <figure class="tech-fig narrow">
+        <img src="figures/owner_nn.svg" alt="Neural owner head architecture with set attention and bidirectional LSTM">
+        <figcaption><strong>Neural owner head.</strong> Set attention over ball and player tokens per 5 Hz step,
+          followed by a bidirectional LSTM over 10 s windows.</figcaption>
+      </figure>
+    </section>
+
+    <section class="tech-sec">
+      <h2>4. Sequence decoding: 4-state HSMM &amp; owner-change bonus</h2>
+      <p>A four-state hidden semi-Markov model pairs live states (<code>LH</code>, <code>LA</code>) with dead
+        states (<code>DH</code>, <code>DA</code>) that remember the last owner while both emitting
+        <code>D</code>. Emissions use tempered log-likelihood ratios (<code>α = 1</code> for alive,
+        <code>β = 0.75</code> for blended owner <code>r'</code>) against bench live prior <code>π</code>.
+        Each state enforces a minimum duration via explicit sub-states plus a geometric tail:
+        <strong>live ≥ 2.5 s</strong>, <strong>dead ≥ 4.0 s</strong>. Viterbi decodes each half.</p>
+      <p>Because short possessions were still occasionally merged, direct live switches
+        <code>LH → LA</code> gain a log-score bonus <code>γ + b·max(0, z̄⁻ − z̄⁺)</code> (with
+        <code>γ = 4, b = 2</code>) where <code>z̄∓</code> are the mean owner logits over the 2 s before and
+        after the cut — and the exact mirror term for <code>LA → LH</code>.</p>
+      <figure class="tech-fig compact">
+        <img src="figures/hmm.svg" alt="Four-state hidden semi-Markov model transition diagram">
+        <figcaption><strong>Four-state HSMM.</strong> Live states switch directly or enter dead ball; after a
+          stoppage either team can restart.</figcaption>
+      </figure>
+    </section>
+
+    <section class="tech-sec">
+      <h2>5. Smart Tagging &amp; video ball fill (WASB + SAHI)</h2>
+      <div class="two-col">
+        <div class="card">
+          <h3>Smart Tagging (restarts only)</h3>
+          <p>Only <code>SET PIECES</code> windows are used — a restart ends a dead ball, the exact signal
+            tracking misses most — giving three features: inside window, signed time to centre, and team when
+            known. Each half's first <code>Kick Off (Start)</code> forces <code>D</code> before it. Tactical
+            phase codes have no DFL bench analogue and are excluded.</p>
+        </div>
+        <div class="card">
+          <h3>Ball fill from tactical video</h3>
+          <p><strong>WASB</strong> runs inference only (public soccer weights) inside tracking ball gaps ≥ 1 s.
+            Each frame is tiled into <code>2×2</code> overlapping <code>1024×576</code> crops (SAHI), doubling
+            apparent ball size. Detections are projected via homography, filtered geometrically (inside pitch +
+            2 m, away from painted centre/penalty spots, temporal support ≤ 40 m/s), and accepted only after
+            passing a pre-registered 5 m check (achieved <strong>1.15 m</strong> median on <code>n = 3036</code>
+            frames), raising ball coverage from <strong>59.3% to 66.3%</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="tech-sec">
+      <h2>6. Evaluation, training data &amp; possession rules</h2>
+      <p>Every model change is evaluated leave-one-match-out across the 7 Sportec Open DFL matches (1.0 M
+        frames, 25 Hz TRACAB), each copied twice and synthetically degraded (20–60% missing ball in 0.5–4 s
+        gaps biased toward aerial balls, crowds and stoppages; 2–15% missing players; 5–50 cm noise; phantom
+        balls; simulated Smart Tagging with 20–90% recall and jitter). A change is adopted only if it raises the
+        mean <em>and</em> wins on at least 5 of 7 matches.</p>
+      <div class="table-wrap">
+        <table class="tech-table">
+          <thead>
+            <tr><th>Version</th><th>Change</th><th>Bench spellF1</th><th>Bench macroF1</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>baseline_smooth50</code></td><td>Organisers' baseline</td><td>0.182</td><td>0.484</td></tr>
+            <tr><td><code>v1</code></td><td>Boosted heads + HSMM</td><td>0.544</td><td>—</td></tr>
+            <tr><td><code>v6</code></td><td>71 features, pseudo-tags, decoder grid</td><td>0.605</td><td>0.876</td></tr>
+            <tr><td><code>v7</code></td><td>+ Neural owner head (wins 7/7 matches)</td><td>0.655</td><td>0.888</td></tr>
+            <tr><td><code>v8</code></td><td>+ Video ball fill (public 5-min window only*)</td><td>0.671*</td><td>0.891*</td></tr>
+            <tr class="hi"><td><code>v9 (submitted)</code></td><td>+ Re-tuned decoder &amp; owner-change bonus (5/7)</td><td><strong>0.665</strong></td><td><strong>0.890</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">*The DFL bench has no video; on the public 5-minute window v7 scores 0.650 / 0.866,
+        v8 scores 0.671 / 0.891, and v9 reaches <strong>0.752 spellF1 / 0.899 macroF1</strong>. Oracle
+        diagnostics on v6 show +0.20 from a perfect owner, +0.07 from a perfect ball (vision ceiling), and +0.05
+        from a perfect alive/dead signal.</p>
+      <figure class="tech-fig narrow">
+        <img src="figures/results.svg" alt="Benchmark progression across versions and public window comparison">
+        <figcaption><strong>Results.</strong> Left: leave-one-match-out bench spellF1 by version against v6
+          with an oracle owner. Right: public 5-minute window (17 possessions).</figcaption>
+      </figure>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>Possession rules implemented</h3>
+          <ul>
+            <li><strong>Controlled switch:</strong> a live change counts only if the new team keeps the ball for ≥ 2 s; brief touches, deflections and lost aerial duels revert to the prior team.</li>
+            <li><strong>Restarts:</strong> the restarting team owns the ball immediately after dead ball; each half is dead until kick-off.</li>
+            <li><strong>Abstention:</strong> <code>X</code> only outside the two halves, never on graded frames.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Known limitations &amp; next steps</h3>
+          <ul>
+            <li><strong>Long ball gaps:</strong> the challenge tracking loses the ball for a median of ~10 s (up to 221 s vs 0.5–4 s on the bench); video fills 17% of gap frames.</li>
+            <li><strong>Merged possessions:</strong> still the main error mode (~345 predicted vs ~390 true per match; 98% of merges are direct H↔A switches).</li>
+            <li><strong>Future work:</strong> touch head trained on DFL events, pass/duel switch labels instead of the 2 s rule, and temporal tracking of vision ball candidates.</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="tech-links">
+        <a class="btn-link" href="https://github.com/Snah-s/build_up_viz/blob/main/report/Build_Up_Viz.pdf" target="_blank" rel="noopener">Read full technical PDF ↗</a>
+        <a class="btn-link secondary" href="https://github.com/Snah-s/build_up_viz" target="_blank" rel="noopener">View source code ↗</a>
+      </p>
+    </section>
+  </article>
+</main>
+
+<footer>
+  <p>Data: Sportec Open DFL — M. Bassek, R. Rein, H. Weber and D. Memmert, “An integrated dataset of
+    spatiotemporal and event data in elite soccer”, <i>Scientific Data</i> 12:195 (2025),
+    <a href="https://doi.org/10.6084/m9.figshare.28196177">figshare</a>, CC BY 4.0. Positions shown at
+    5 Hz, interpolated.</p>
+  <p>Highlights videos are embedded from YouTube and belong to their owners; they are synced to the
+    tracking against the broadcast clock and match events.</p>
+  <p>Build Up Viz, built for More than a Hack 2027 (Phase 1: ball possession).
+    <a href="https://github.com/Snah-s/build_up_viz">Code</a> ·
+    <a href="https://github.com/Snah-s/build_up_viz/blob/main/report/Build_Up_Viz.pdf">Technical report (PDF)</a>.</p>
+</footer>
+
+<script src="app.js?v=dev"></script>
+<script src="video.js?v=dev"></script>
+</body>
+</html>

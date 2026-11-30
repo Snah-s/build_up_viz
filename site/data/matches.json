@@ -1,0 +1,65 @@
+[
+ {
+  "id": "J03WMX",
+  "home": "1. FC K\u00f6ln",
+  "away": "FC Bayern M\u00fcnchen",
+  "result": "1:2",
+  "competition": "Bundesliga",
+  "date": "2023-05-27",
+  "spell_f1": 0.666
+ },
+ {
+  "id": "J03WN1",
+  "home": "VfL Bochum 1848",
+  "away": "Bayer 04 Leverkusen",
+  "result": "3:0",
+  "competition": "Bundesliga",
+  "date": "2023-05-27",
+  "spell_f1": 0.6267
+ },
+ {
+  "id": "J03WR9",
+  "home": "Fortuna D\u00fcsseldorf",
+  "away": "1. FC Kaiserslautern",
+  "result": "1:2",
+  "competition": "2. Bundesliga",
+  "date": "2022-11-11",
+  "spell_f1": 0.7385
+ },
+ {
+  "id": "J03WQQ",
+  "home": "Fortuna D\u00fcsseldorf",
+  "away": "FC St. Pauli",
+  "result": "1:0",
+  "competition": "2. Bundesliga",
+  "date": "2022-11-05",
+  "spell_f1": 0.7106
+ },
+ {
+  "id": "J03WPY",
+  "home": "Fortuna D\u00fcsseldorf",
+  "away": "1. FC N\u00fcrnberg",
+  "result": "0:1",
+  "competition": "2. Bundesliga",
+  "date": "2022-10-15",
+  "spell_f1": 0.7423
+ },
+ {
+  "id": "J03WOY",
+  "home": "Fortuna D\u00fcsseldorf",
+  "away": "F.C. Hansa Rostock",
+  "result": "3:1",
+  "competition": "2. Bundesliga",
+  "date": "2022-09-10",
+  "spell_f1": 0.643
+ },
+ {
+  "id": "J03WOH",
+  "home": "Fortuna D\u00fcsseldorf",
+  "away": "SSV Jahn Regensburg",
+  "result": "4:0",
+  "competition": "2. Bundesliga",
+  "date": "2022-08-26",
+  "spell_f1": 0.6998
+ }
+]
