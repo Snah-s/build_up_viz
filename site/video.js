@@ -143,6 +143,7 @@ async function onError() {
     await loadMarks();
     yt.cueVideoById(videos[vi].youtube);
   } else {
+    setMarks([], false);                   // no Video lane for footage nobody here can watch
     $("#yt").replaceWith(Object.assign(document.createElement("div"), { id: "yt", className: "yt-off" }));
     draw();
   }
