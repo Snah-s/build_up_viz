@@ -13,6 +13,9 @@ const MIN_MISS = 25;         // disagreements shorter than 1 s are skipped by th
 const MISS = "#e09a00";      // amber: must not clash with any team colour
 const VIDEO = "#6d7f91";     // stretches of the match covered by the highlights video
 const LOST = "#8a6fb8";      // model's input: ball not tracked
+const INK = "#1c1d1f";
+const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";  // clock digits must not jitter
+const LINK = 18;             // px of the band joining the overview window to the detail timeline
 
 // Local SVG logo paths (site/logos/) for the match switcher.
 const CLUBS = {
@@ -103,6 +106,13 @@ async function loadMatch(id) {
     miss[i] = a <= D && b <= D && a !== b ? 1 : 0;
   }
   missRuns = runsOf(miss).filter((r) => r[2] === 1);
+  let both = 0, same = 0;
+  for (let i = 0; i < M.frames; i++) {
+    const a = labels.truth[i], b = labels.model[i];
+    if (a <= D && b <= D) { both++; same += a === b; }
+  }
+  $("#score-line").innerHTML = `This match: the model agrees <b>${Math.round((100 * same) / both)}%</b> of the time`
+    + ` (possession spellF1 ${M.score.spell_f1.toFixed(2)}).`;
   const home = laneColor(M.home);
   colors = {
     [H]: home, [A]: awayColor(home), [D]: getComputedStyle(document.body).getPropertyValue("--dead").trim(),
@@ -113,7 +123,8 @@ async function loadMatch(id) {
   if (MODE !== "tech") {
     layoutPitch();
     layoutTimelines();
-    seek(M.halves[0][0]);
+    const goal = (M.events || []).find((e) => e[1] === "goal");
+    seek(goal ? goal[0] - 10 * M.fps : M.halves[0][0]);
     draw();
   }
   if (typeof syncVideoMatch === "function") await syncVideoMatch();
@@ -141,7 +152,7 @@ async function setView(next, redraw = true) {
     + `and has no height, ${Math.round(100 * s.player_missing)}% of player positions are dropped, positions carry `
     + `${s.noise_player_m} m of noise, and "?" discs are duplicate tracks. Trained and predicted on data like this, `
     + `to resemble automatic tracking.`;
-  if (redraw) { updateUrl(); layoutTimelines(); draw(); }
+  if (redraw) { updateUrl(); legend(); layoutTimelines(); draw(); }
 }
 
 async function setMode(next) {
@@ -164,6 +175,8 @@ async function setMode(next) {
   }
   renderPills();
   updateUrl();
+  legend();
+  if (MODE === "tech" && typeof drawInsights === "function") drawInsights();
   if (MODE !== "tech" && M) {
     if (typeof syncVideoMatch === "function") await syncVideoMatch();
     layoutPitch();
@@ -202,9 +215,9 @@ function rgbDist(a, b) {
 
 // Two red clubs would share a lane colour: the away side takes its first readable colour that is
 // clearly different from the home one, else a neutral.
-function awayColor(home) {
+function awayColor(home, away = M.away) {
   const ok = (c) => luminance(c) < 0.6 && rgbDist(c, home) > 120;
-  return [laneColor(M.away), M.away.shirt, M.away.accent, M.away.number, "#2b2d30", "#2f6fd0"].find(ok);
+  return [laneColor(away), away.shirt, away.accent, away.number, "#2b2d30", "#2f6fd0"].find(ok);
 }
 
 // ---------- time ----------
@@ -257,7 +270,7 @@ function layoutPitch() {
 
 function drawLines(g, L, W) {
   const { x, y, k } = P;
-  g.fillStyle = "#2e5a3c";
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--pitch").trim();
   g.fillRect(0, 0, P.w, P.h);
   for (let i = 0; i < 10; i += 2) {                   // mowing stripes
     g.fillStyle = "rgba(255,255,255,0.025)";
@@ -351,17 +364,18 @@ const overEl = $("#overview"), detailEl = $("#detail");
 let O, Dt, overBg;
 
 function activeLanes() {
-  const base = [["Truth", "truth", 16], ["Model", "model", 16], ["Disagree", "miss", 9]];
-  if (MODE === "video") base.push(["Video", "video", 9]);
-  if (view === "seen") base.push(["Ball lost", "lost", 9]);
+  const base = [["Truth", "truth", 16], ["Model", "model", 16], ["Disagree", "miss", 10]];
+  if (MODE === "video") base.push(["Video", "video", 10]);
+  if (view === "seen") base.push(["Ball lost", "lost", 10]);
   return base;
 }
 
 function layoutTimelines() {
   if (!M || MODE === "tech") return;
   GUTTER = overEl.clientWidth < 600 ? 98 : 118;
-  const overH = 24 + activeLanes().reduce((s, [, , h]) => s + h + 5, 0);
-  const detH = overH + 118;
+  $("#lane-key").style.paddingLeft = overEl.clientWidth < 600 ? "0" : GUTTER + "px";   // phones: use the width
+  const overH = 24 + activeLanes().reduce((s, [, , h]) => s + h + 8, 0);
+  const detH = overH + 118 + LINK;
   O = fit(overEl, overH);
   Dt = fit(detailEl, detH);
   if (!O || !Dt) return;
@@ -370,14 +384,13 @@ function layoutTimelines() {
   const g = overBg.getContext("2d");
   g.setTransform(overEl.width / O.w, 0, 0, overEl.height / O.h, 0, 0);
   drawStrips(g, O.w, 0, M.frames, 18);
-  drawTicks(g, O.w, O.h, 0, M.frames, 15 * 60);
 }
 
 const xOf = (w, t0, t1, f) => GUTTER + ((f - t0) / (t1 - t0)) * (w - GUTTER);
 
-function label(g, text, y) {
-  g.fillStyle = "#6b6c68";
-  g.font = "12px system-ui, sans-serif";
+function label(g, text, y, small = false) {
+  g.fillStyle = small ? "#9a9b96" : "#6b6c68";
+  g.font = small ? "10.5px system-ui, sans-serif" : "11.5px system-ui, sans-serif";
   g.textAlign = "left";
   g.textBaseline = "middle";
   g.fillText(text, 0, y);
@@ -387,6 +400,8 @@ function drawStrips(g, w, t0, t1, top) {
   let y = top;
   for (const [name, key, h] of activeLanes()) {
     label(g, name, y + h / 2);
+    g.fillStyle = "rgba(28,29,31,0.05)";
+    g.fillRect(GUTTER, y, w - GUTTER, h);
     const runs = { miss: missRuns, video: videoRuns, lost: lostRuns }[key] ?? M[key];
     for (const [a, b, c] of runs) {
       if (b < t0 || a > t1 || c > D) continue;
@@ -394,14 +409,14 @@ function drawStrips(g, w, t0, t1, top) {
       g.fillStyle = { miss: MISS, video: VIDEO, lost: LOST }[key] ?? colors[c];
       g.fillRect(x0, y, Math.max(x1 - x0, 0.6), h);
     }
-    y += h + 5;
+    y += h + 8;
   }
   return y;
 }
 
-function drawTicks(g, w, h, t0, t1, every) {
+function drawTicks(g, w, h, t0, t1, every, avoid = -1e9) {
   g.fillStyle = "#6b6c68";
-  g.font = "11px system-ui, sans-serif";
+  g.font = `11px ${MONO}`;
   g.textAlign = "center";
   g.textBaseline = "top";
   const [h1, h2] = M.halves;
@@ -414,6 +429,7 @@ function drawTicks(g, w, h, t0, t1, every) {
       const x = xOf(w, t0, t1, f);
       if (x > w - 14) continue;                          // its label would be cut at the edge
       g.fillRect(x, 12, 1, 4);
+      if (Math.abs(x - avoid) < 36) continue;            // under the playhead clock
       g.fillText(every < 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s / 60}'`, x, 0);
     }
   }
@@ -429,12 +445,34 @@ function drawOverview() {
   const { ctx, w, h } = O;
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(overBg, 0, 0, w, h);
-  const [d0, d1] = detailRange();
-  const x0 = xOf(w, 0, M.frames, d0), x1 = xOf(w, 0, M.frames, d1);
-  ctx.fillStyle = "rgba(28,29,31,0.08)";
+  drawTicks(ctx, w, h, 0, M.frames, 15 * 60, xOf(w, 0, M.frames, t));
+  const [x0, x1] = detailWindow(w);
+  ctx.fillStyle = "rgba(28,29,31,0.12)";
   ctx.fillRect(x0, 14, x1 - x0, h - 14);
-  ctx.fillStyle = "#1c1d1f";
-  ctx.fillRect(xOf(w, 0, M.frames, t) - 1, 14, 2, h - 14);
+  ctx.strokeStyle = "rgba(28,29,31,0.55)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x0 + 0.5, 14.5, Math.max(x1 - x0 - 1, 1), h - 15);
+  playhead(ctx, w, h, xOf(w, 0, M.frames, t));
+}
+
+// Where the detail timeline's 90 s sit on the overview, in css px.
+function detailWindow(w) {
+  const [d0, d1] = detailRange();
+  return [xOf(w, 0, M.frames, d0), xOf(w, 0, M.frames, d1)];
+}
+
+// Playhead line with the match clock on top, over the tick labels.
+function playhead(g, w, h, x) {
+  g.fillStyle = INK;
+  g.fillRect(x - 1, 14, 2, h - 14);
+  const text = clockOf(Math.floor(t)).text;
+  g.font = `600 11px ${MONO}`;
+  const tw = g.measureText(text).width + 10, lx = Math.max(GUTTER - 4, Math.min(w - tw, x - tw / 2));
+  g.fillRect(lx, 0, tw, 15);
+  g.fillStyle = "#fff";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, lx + tw / 2, 8);
 }
 
 function drawProb(g, w, t0, t1, y, h, arr, mid) {
@@ -466,15 +504,24 @@ function drawDetail() {
   const { ctx, w, h } = Dt;
   const [t0, t1] = detailRange();
   ctx.clearRect(0, 0, w, h);
-  drawTicks(ctx, w, 0, t0, t1, 10);
+  const [x0, x1] = detailWindow(w);
+  ctx.fillStyle = "rgba(28,29,31,0.07)";
+  ctx.beginPath();
+  ctx.moveTo(x0, 0); ctx.lineTo(x1, 0); ctx.lineTo(w, LINK - 2); ctx.lineTo(GUTTER, LINK - 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(0, LINK);
+  drawTicks(ctx, w, 0, t0, t1, (w - GUTTER) / (DETAIL_S / 10) < 46 ? 30 : 10, xOf(w, t0, t1, t));  // phones: fewer labels
   let y = drawStrips(ctx, w, t0, t1, 18) + 6;
-  label(ctx, "P(in play)", y + 20);
+  label(ctx, "Ball in play?", y + 14);
+  label(ctx, "model's estimate", y + 28, true);
   drawProb(ctx, w, t0, t1, y, 40, M.q);
   y += 48;
-  label(ctx, "P(home | play)", y + 30);
+  label(ctx, "Who has it?", y + 24);
+  label(ctx, "model's estimate", y + 38, true);
   drawProb(ctx, w, t0, t1, y, 60, M.r, 127.5);
-  ctx.fillStyle = "#1c1d1f";
-  ctx.fillRect(xOf(w, t0, t1, t) - 1, 14, 2, h - 14);
+  playhead(ctx, w, h - LINK, xOf(w, t0, t1, t));
+  ctx.restore();
 }
 
 // ---------- panel ----------
@@ -498,8 +545,8 @@ function drawPanel() {
   setChip($("#now-truth"), a);
   setChip($("#now-model"), b);
   const el = $("#agree");
-  el.className = "agree" + (a !== b ? " miss" : "");
-  el.textContent = a === b ? "Model agrees" : "Model disagrees";
+  el.className = "status" + (a !== b ? " miss" : "");
+  el.textContent = a === b ? "● Agree" : "▲ Disagree";
 }
 
 function draw() {
@@ -540,8 +587,23 @@ function scrub(canvas, rangeOf) {
     const [t0, t1] = rangeOf();
     seek(t0 + ((x - GUTTER) / (rect.width - GUTTER)) * (t1 - t0));
   };
+  const tip = $("#ttip");
+  const hover = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    tip.hidden = x < GUTTER;
+    if (tip.hidden) return;
+    const [t0, t1] = rangeOf();
+    const f = Math.floor(t0 + ((x - GUTTER) / (rect.width - GUTTER)) * (t1 - t0));
+    const a = labels.truth[f], b = labels.model[f];
+    tip.textContent = `${clockOf(f).text} · Truth: ${teamName(a)} · Model: ${teamName(b)}`
+      + (a !== b && a <= D && b <= D ? " ▲" : "");
+    tip.style.left = canvas.offsetLeft + x + "px";
+    tip.style.top = canvas.offsetTop + e.clientY - rect.top + "px";
+  };
   canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); go(e); });
-  canvas.addEventListener("pointermove", (e) => { if (canvas.hasPointerCapture(e.pointerId)) go(e); });
+  canvas.addEventListener("pointermove", (e) => { if (canvas.hasPointerCapture(e.pointerId)) go(e); hover(e); });
+  canvas.addEventListener("pointerleave", () => { tip.hidden = true; });
 }
 
 function jumpMiss(dir) {
@@ -595,7 +657,10 @@ function bind() {
   let pending;
   window.addEventListener("resize", () => {
     clearTimeout(pending);
-    pending = setTimeout(() => { layoutPitch(); layoutTimelines(); draw(); }, 100);
+    pending = setTimeout(() => {
+      if (MODE === "tech") { if (typeof drawInsights === "function") drawInsights(); return; }
+      layoutPitch(); layoutTimelines(); draw();
+    }, 100);
   });
 }
 
@@ -604,9 +669,22 @@ function header() {
   $("#title").textContent = `${M.home.name} ${hg}–${ag} ${M.away.name}`;
   const date = new Date(M.date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   $("#subtitle").textContent = `${M.competition} ${M.season} · Matchday ${M.matchday} · ${date}`;
-  $("#legend").innerHTML = [[H, M.home.name], [A, M.away.name], [D, "Dead ball"]]
-    .map(([c, n]) => `<span><i style="background:${colors[c]}"></i>${n}</span>`).join("")
-    + `<span><i style="background:${MISS}"></i>Model ≠ truth</span>`;
+  legend();
+}
+
+// Two keys, each next to what it explains: discs under the pitch, colours above the timelines.
+function legend() {
+  if (!M || !colors) return;
+  const disc = (team) => `<i class="disc" style="background:${team.shirt};border-color:${team.number}"></i>`;
+  const bar = (c) => `<i class="bar" style="background:${c}"></i>`;
+  $("#pitch-key").innerHTML = [[disc(M.home), M.home.name], [disc(M.away), M.away.name],
+    [`<i class="disc ball"></i>`, "Ball (drawn bigger when in the air)"]]
+    .concat(view === "seen" ? [[`<i class="disc dup">?</i>`, "Duplicate track"]] : [])
+    .map(([i, n]) => `<span>${i}${n}</span>`).join("");
+  const lanes = [[colors[H], M.home.name], [colors[A], M.away.name], [colors[D], "Dead ball"], [MISS, "Disagree"]];
+  if (MODE === "video") lanes.push([VIDEO, "In the video"]);
+  if (view === "seen") lanes.push([LOST, "Ball lost (what the model sees)"]);
+  $("#lane-key").innerHTML = lanes.map(([c, n]) => `<span>${bar(c)}${n}</span>`).join("");
 }
 
 loadIndex().then(async () => {
@@ -620,6 +698,7 @@ loadIndex().then(async () => {
   });
   $("#tech-view").hidden = MODE !== "tech";
   $("#player-view").hidden = MODE === "tech";
+  if (MODE === "tech" && typeof drawInsights === "function") drawInsights();
   await loadMatch(MATCH);
 }).catch((err) => {
   $("#title").textContent = "Could not load the match data";

@@ -33,18 +33,18 @@
       <div class="pitch-wrap">
         <canvas id="pitch" aria-label="Animated pitch with player and ball positions"></canvas>
         <div id="tip" class="tip" hidden></div>
+        <p id="pitch-key" class="key"></p>
       </div>
 
       <aside class="panel">
-        <div class="clock"><span id="clock">00:00</span> <span id="half" class="muted"></span></div>
+        <div class="clock"><span id="clock">00:00</span> <span id="half" class="muted"></span>
+          <span class="info" tabindex="0" aria-label="What am I looking at?">?<span class="info-tip" role="tooltip"><b>Truth</b>: who had the ball, from DFL's official match data. <b>Model</b>: our prediction, made only from noisy tracking.<span id="score-line"></span></span></span></div>
 
         <dl class="now">
           <dt>Truth</dt><dd><span id="now-truth" class="chip">–</span></dd>
           <dt>Model</dt><dd><span id="now-model" class="chip">–</span></dd>
+          <dt>Status</dt><dd><span id="agree" class="status"></span></dd>
         </dl>
-        <p id="agree" class="agree"></p>
-
-        <div class="legend" id="legend"></div>
       </aside>
 
       <div id="video" class="video" hidden>
@@ -61,20 +61,22 @@
           data-speed="4">4×</button><button data-speed="8">8×</button><button data-speed="16">16×</button>
       </div>
       <div class="jumps">
-        <button id="prev-miss" title="Previous disagreement">◀ miss</button>
-        <button id="next-miss" title="Next disagreement (≥ 1 s)">miss ▶</button>
+        <button id="prev-miss" title="Previous moment where the model and the truth disagree">◀ Prev. error</button>
+        <button id="next-miss" title="Next moment where the model and the truth disagree (≥ 1 s)">Next error ▶</button>
       </div>
       <div class="views" role="group" aria-label="Tracking shown">
-        <button data-view="clean" class="on" title="Sportec Open DFL tracking as published">Clean data</button><button
-          data-view="seen" title="The degraded copy the model's predictions were made on">Model's input</button>
+        <button data-view="clean" class="on" title="Sportec Open DFL tracking as published">Real tracking</button><button
+          data-view="seen" title="The degraded copy the model's predictions were made on">What the model sees</button>
       </div>
       <p class="keys muted">Space play · ← → 5 s · Shift 30 s · click the timelines to seek</p>
     </section>
 
     <p id="seen-note" class="seen-note" hidden></p>
     <section class="timelines">
+      <p id="lane-key" class="key"></p>
       <canvas id="overview" aria-label="Whole-match possession: truth, model and disagreements"></canvas>
       <canvas id="detail" aria-label="Ninety seconds around the playhead, with the model's probabilities"></canvas>
+      <div id="ttip" class="tip" hidden></div>
     </section>
 
     <section id="sync" class="sync" hidden>
@@ -284,10 +286,58 @@
         </div>
       </div>
 
+    </section>
+
+    <section class="tech-sec" id="explain">
+      <h2>7. Inside the model, on the seven open matches</h2>
+      <p>Everything below comes from the seven Sportec DFL matches the player shows, with the same
+        out-of-fold predictions: each match is predicted by heads that never saw it.</p>
+
+      <h3>How often it is right, and what it confuses</h3>
+      <p class="muted">All seven matches, every frame. Read a row: what really happened, then what the model said.</p>
+      <table id="confusion" class="confusion"></table>
+      <p id="confusion-line"></p>
+
+      <h3>When it is wrong, it is usually just a moment off</h3>
+      <p id="timing-line"></p>
+      <ol id="timing" class="shap timing"></ol>
+
+      <h3>Match by match</h3>
+      <table id="per-match" class="tech-table per-match"></table>
+
+      <h3>What each head looks at</h3>
+      <p class="muted">Share of each head's decisions explained by a family of features (mean |SHAP| of the
+        gradient-boosted heads as shipped, summed within each family, 4,200 random frames). The
+        ownership estimate in the player also blends in the neural owner head (75% weight, in log-odds),
+        which this chart does not cover.</p>
+      <div class="two-col">
+        <div class="card"><h3>Ball in play?</h3><ol id="shap-alive" class="shap"></ol></div>
+        <div class="card"><h3>Who has it?</h3><ol id="shap-owner" class="shap"></ol></div>
+      </div>
+      <p>Who touched the ball last, and who touches it next, settles most ownership calls: a touch is a
+        jump in ball velocity next to a player. Whether the ball is in play depends on where it was last
+        seen, how fast it moves and how fast the players run, since everybody slows down at a stoppage.</p>
+
+      <h3>From frames to possessions</h3>
+      <p id="decode-line"></p>
+      <canvas id="decode" class="multiples" aria-label="Forty seconds of one match: per-frame guess, decoded sequence and truth"></canvas>
+      <p id="decode-key" class="key"></p>
+
+      <h3>Why does it think so at this moment? (local SHAP)</h3>
+      <p class="muted">Pick a moment by clicking the chart above or with the slider. Each family of features
+        pushes the ownership estimate toward one team, starting from exactly 50/50: the head looks at the match
+        from both teams' sides and averages, so it has no home bias.</p>
+      <label class="wf-pick">Moment <input type="range" id="wf-at" min="0" value="75"> <span id="wf-clock"></span></label>
+      <div id="waterfall" class="waterfall"></div>
+      <p class="table-note">Bars and numbers are in log-odds, the scale on which SHAP values add up: +1 multiplies
+        the odds for that team by about 2.7. The axis shows what that means in probability. This explains the gradient-boosted owner head trained without this match; the
+        player's curve also blends in the neural owner head, so the two can differ slightly.</p>
+
       <p class="tech-links">
         <a class="btn-link" href="https://github.com/Snah-s/build_up_viz/blob/main/report/Build_Up_Viz.pdf" target="_blank" rel="noopener">Read full technical PDF ↗</a>
         <a class="btn-link secondary" href="https://github.com/Snah-s/build_up_viz" target="_blank" rel="noopener">View source code ↗</a>
       </p>
+
     </section>
   </article>
 </main>
@@ -306,5 +356,6 @@
 
 <script src="app.js?v=dev"></script>
 <script src="video.js?v=dev"></script>
+<script src="insights.js?v=dev"></script>
 </body>
 </html>
