@@ -121,6 +121,9 @@ def first_frames(mid):
 
 SHOT = {"SuccessfulShot": "Goal", "SavedShot": "Shot saved", "ShotWide": "Shot wide",
         "BlockedShot": "Shot blocked", "ShotWoodWork": "Shot off the woodwork"}
+# frames around the logged time to look for the taker's touch: shots are logged 0-6 s after it,
+# set pieces up to 2 s before the kick (measured on the 7 matches)
+SNAP = {"goal": (-150, 38), "shot": (-150, 38), "corner": (-38, 75), "kickoff": (-38, 75)}
 
 
 def events(mid, m, ids):
@@ -146,7 +149,7 @@ def events(mid, m, ids):
     for per in (1, 2):
         touch = [(f, slot[p.group(1)]) for pp, f, body in rows
                  if pp == per and re.search(r"<(Pass|Cross|ShotAtGoal)\b", body)
-                 for p in [re.search(r'Player="([^"]+)"', body)] if p and p.group(1) in slot]
+                 for p in [re.search(r'\bPlayer="([^"]+)"', body)] if p and p.group(1) in slot]
         f, k = np.array(touch).T
         hit = [np.nanmean(np.linalg.norm(m["ball"][g, :2] - m["players"][g, k], axis=1) < 1.5)
                for g in (np.clip(f + d, 0, n - 1) for d in range(-125, 126))]
@@ -158,7 +161,7 @@ def events(mid, m, ids):
     for per, f, body in rows:
         tag = re.match(r"\s*<(\w+)", body).group(1)
         a = dict(re.findall(r'(\w+)="([^"]*)"', body))      # only read for single-tag events
-        first = lambda key: (re.search(key + r'="([^"]+)"', body) or [None, None])[1]
+        first = lambda key: (re.search(r'\b' + key + r'="([^"]+)"', body) or [None, None])[1]
         team, who = side.get(first("Team"), -1), name.get(first("Player"), "")
         if "<ShotAtGoal" in body:
             outcome = next((v for k, v in SHOT.items() if "<" + k in body), "Shot")
@@ -181,12 +184,14 @@ def events(mid, m, ids):
             continue
         f = int(np.clip(f + lag[per], 0, n - 1))
         p = first("Player")
-        if kind in ("goal", "shot", "corner", "kickoff") and p in slot:
-            # each event is still hand-timed to about a second: snap it to the taker's touch nearby
-            g = np.arange(max(0, f - 38), min(n, f + 39))
-            d = np.linalg.norm(m["ball"][g, :2] - m["players"][g, slot[p]], axis=1)
-            if np.nanmin(d, initial=np.inf) < 2:
-                f = int(g[np.nanargmin(d)])
+        if kind in SNAP and p in slot:
+            # events are hand-logged late (shots by up to 6 s): snap to the taker's last touch in the
+            # window, the last frame the ball is on his feet before it leaves them
+            lo, hi = SNAP[kind]
+            g = np.arange(max(0, f + lo), min(n, f + hi))
+            near = g[np.linalg.norm(m["ball"][g, :2] - m["players"][g, slot[p]], axis=1) < 1.5]
+            if len(near):
+                f = int(near[-1])
         out.append([f, kind, team, text + (" · " + who if who else "")])
     return sorted(out)
 
