@@ -1,5 +1,12 @@
 # Build Up Viz — More than a Hack 2027, Phase 1: Ball Possession
 
+[![Build Up Viz: who has the ball?](site/og.png)](https://snah-s.github.io/build_up_viz/)
+
+After the challenge, the model became an interactive demo:
+**[snah-s.github.io/build_up_viz](https://snah-s.github.io/build_up_viz/)**, the model replayed frame by
+frame against the truth on the seven open DFL matches, with the highlights video synced to the tracking
+and a "How it works" tab. Source in `site/`.
+
 Our solution to the Metrica Sports / FC Barcelona possession challenge: for every frame of the
 tactical video, who has the ball (`H` / `A` / `D` / `X`). The challenge's own README, data
 description and rules are kept unchanged in [README_CHALLENGE.md](README_CHALLENGE.md),
