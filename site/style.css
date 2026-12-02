@@ -240,7 +240,8 @@ kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-
 .tech-table tr.hi { background: #fff; }
 .table-note { font-size: 13px; color: var(--muted); }
 
-#decode { display: block; width: 100%; margin-top: 14px; }
+#decode { display: block; width: 100%; margin-top: 14px; cursor: ew-resize; touch-action: pan-y; user-select: none; }
+#decode:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 .confusion { border-collapse: separate; border-spacing: 3px; margin: 8px 0 10px; font-size: 13px; }
 .confusion th { font-weight: 600; text-align: left; padding: 4px 8px; color: var(--muted); font-size: 12px; }
 .confusion thead th { text-align: center; max-width: 130px; vertical-align: bottom; }
@@ -250,9 +251,33 @@ kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-
 .tech-sec .timing { max-width: 620px; }
 .tech-sec .timing li { grid-template-columns: 110px minmax(0, 1fr) 40px; }
 .timing i { background: var(--miss); }
+#nn-pitch { display: block; width: 100%; max-width: 620px; margin-top: 10px; border-radius: 4px; }
+.explorer-top { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: 2px; }
+.whatif { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 4px 22px; align-items: end; margin-top: 10px; font-size: 13px; }
+.whatif label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; }
+.whatif input { grid-column: 1 / -1; accent-color: var(--ink); width: 100%; margin: 2px 0 0; }
+.whatif b { font: 600 12px var(--mono); }
+.whatif button { font: inherit; font-size: 13px; padding: 5px 12px; background: #fff; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.nn-panel { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
+.nn-panel .wf-pick { margin: 0 0 6px; }
+.nn-panel #nn-pitch { margin-top: 0; }
+.nn-panel .waterfall li { grid-template-columns: 178px minmax(0, 1fr) 100px; gap: 8px; font-size: 12.5px; }
+@media (max-width: 760px) {
+.whatif { grid-template-columns: minmax(0, 1fr); }
+.whatif button { justify-self: start; }
+.nn-panel { grid-template-columns: minmax(0, 1fr); }
+.nn-panel .waterfall li { grid-template-columns: 110px minmax(0, 1fr) 72px; gap: 6px; font-size: 12px; }
+}
+.how { margin: 4px 0 8px; font-size: 13px; color: var(--muted); max-width: 760px; }
+.how summary { cursor: pointer; width: max-content; }
+.how p { margin: 6px 0 0; }
+.rules { padding-left: 22px; max-width: 760px; }
+.rules > li { margin-bottom: 10px; }
+.rules .two-col { margin-top: 8px; }
+.rules .card p { margin: 4px 0 0; font-size: 13px; }
+.tech-sec .timing.situ li { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 40px; }
 .per-match td:nth-child(2), .per-match td:nth-child(3) { font-family: var(--mono); }
 .wf-pick { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
-.wf-pick input { flex: 0 1 320px; }
 .wf-pick span { font-family: var(--mono); font-size: 12px; }
 .waterfall { max-width: 760px; }
 .waterfall ol { list-style: none; padding: 0; margin: 0; }

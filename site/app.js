@@ -268,10 +268,10 @@ function layoutPitch() {
   drawLines(g, L, W);
 }
 
-function drawLines(g, L, W) {
-  const { x, y, k } = P;
+function drawLines(g, L, W, geo = P) {
+  const { x, y, k } = geo;
   g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--pitch").trim();
-  g.fillRect(0, 0, P.w, P.h);
+  g.fillRect(0, 0, geo.w, geo.h);
   for (let i = 0; i < 10; i += 2) {                   // mowing stripes
     g.fillStyle = "rgba(255,255,255,0.025)";
     g.fillRect(x((i * L) / 10), y(W), (L / 10) * k, W * k);

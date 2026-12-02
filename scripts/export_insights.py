@@ -8,15 +8,17 @@ errors    all seven together: confusion matrix truth x model (H, A, D), and how 
           frame is from the nearest real change (possession switch or ball in/out of play)
 decoding  per match, possessions read frame by frame from the heads (q < 0.5 -> dead, else r >= 0.5
           -> home) versus after the sequence decoder versus the truth; plus one 40 s example
-shap      mean |SHAP| of the two gradient-boosted heads as shipped (trained on all 7 matches),
-          summed over groups of related features, on 600 random frames per match (degraded copy 0)
-waterfall per frame of the example (5 fps), the owner head's SHAP values per feature group, from the
-          out-of-fold head that never saw that match: (phi(x) - phi(x swapped)) / 2 in log-odds, so the
-          start is exactly 50% and the end is sigma of the team-symmetric log-odds
+struggles the model's error rate in fixed situations ([key, share of time, error rate]): tracking
+          lost the ball > 2 s, within 5 s of a restart, both teams within 3 m of the ball, ball above
+          2 m, none of these
+whatif    the decoder re-run for a grid of min_live x min_dead x switch gamma (see whatif())
+surrogate two readable rules (a depth-2 tree, from the side of the team with more recent touches) that
+          imitate the player's "Who has it?" call; fidelity out-of-match, see surrogate()
 
 Open DFL data only; nothing from the challenge game.
 """
 
+import itertools
 import json
 import os
 import sys
@@ -25,6 +27,7 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from src import bench  # noqa: E402
 from src import features as F  # noqa: E402
 from src import possession as P  # noqa: E402
@@ -33,28 +36,6 @@ from src import tagging as T  # noqa: E402
 DATA = os.path.join(ROOT, "site", "data")
 H, A, D, X = 0, 1, 2, 3
 EXAMPLE_S = 40
-
-GROUPS = {
-    "Touches: when, and by which team": ["ttouch_since", "ttouch_until", "tteam_last", "tteam_next",
-                                         "tteam_past125", "tteam_fut125", "tteam_r250"],
-    "Ball speed and kicks": ["bspeed", "bspeed_r12", "btouch", "btouch_r12", "vrel", "vrel_r12"],
-    "Ball last or next seen off the pitch": ["out_last", "out_next", "center_last", "corner_last"],
-    "How fast the players run": ["pspeed", "pspeed_r25", "pspeed_r100", "pspeed_r250", "pmax_r25",
-                                 "vdiff_r25"],
-    "Set-piece shapes (throw-in, corner, goal kick, kick-off)": [
-        "touch_min", "touch_min_r25", "corner_min", "corner_min_r25", "center_min", "gk_cfg_r25",
-        "throw_team_r25", "corner_team_r25", "gk_team_r25"],
-    "Which team is closest to the ball": ["dd", "dd_r12", "dd_r50", "dd_r125", "dd_r250", "dd_last",
-                                          "dd_next", "dd_past125", "dd_fut125", "ddl_now", "ddn_now",
-                                          "abs_dd_last", "dmin", "dmin_r25", "n10", "n3", "duel3"],
-    "Team shape and territory": ["own", "own_r25", "abs_terr", "terr", "cent", "cent_r50",
-                                 "cent_r250", "spread"],
-    "Pitch control": ["pc_ball", "pc_ball_r12", "pc_last", "pc_next", "pc_last_r125", "pc_last_r250",
-                      "pc_past125", "pc_fut125", "inf_last"],
-    "Is the ball being tracked": ["seen", "since_s", "until_s", "seen_r125", "ntrack"],
-    "Restart tags (Smart Tagging)": list(T.TAG_SYM) + list(T.TAG_ANTI),
-}
-
 
 def expand(runs, n):
     out = np.full(n, X, np.int8)
@@ -131,70 +112,175 @@ def from_site():
     return matches, decoding, example, errors
 
 
-def shap_groups():
-    import shap
-    with open(os.path.join(ROOT, "configs", "model.json")) as handle:
-        cfg = json.load(handle)
-    mids = bench.match_ids()
-    heads, _ = P.train(mids, cfg["train_control_s"], cfg["stride"], cfg["tags"])
-    rng = np.random.default_rng(0)
-    S, N, L = [], [], []
-    for mid in mids:
-        s, a = T.with_tags(mid, cfg["tags"])[0]
-        m = bench.load_match(mid)
-        lab = bench.controlled_labels(m["label"], m["period"], cfg["train_control_s"])
-        i = rng.choice(len(s), 600, replace=False)
-        S.append(s[i])
-        N.append(a[i])
-        L.append(lab[i])
-    S, N, L = np.vstack(S), np.vstack(N), np.concatenate(L)
-    names = list(F.SYM) + list(T.TAG_SYM) + list(F.ANTI) + list(T.TAG_ANTI)
-    group_of = {f: g for g, fs in GROUPS.items() for f in fs}
-    assert set(names) == set(group_of), set(names) ^ set(group_of)
-    out = {}
-    for key, X_ in (("alive", np.hstack([S, np.abs(N)])), ("owner", np.hstack([S, N])[L != D])):
-        sv = shap.TreeExplainer(heads["q" if key == "alive" else "r"]).shap_values(X_)
-        sv = sv[1] if isinstance(sv, list) else sv
-        sv = sv[..., 1] if sv.ndim == 3 else sv
-        # a group's effect is the sum of its features' SHAP values on each frame
-        imp = {g: float(np.abs(sv[:, [names.index(f) for f in fs]].sum(1)).mean()) for g, fs in GROUPS.items()}
-        total = sum(imp.values())
-        out[key] = [[g, round(v / total, 4)] for g, v in sorted(imp.items(), key=lambda kv: -kv[1])]
+def track(mid, d, seen=False):
+    """The exported positions at 5 fps, in metres: (players (n, slots, 2), ball (n, 3)), NaN if missing."""
+    slots = d["seen"]["slots"] if seen else len(d["players"])
+    a = np.fromfile(os.path.join(DATA, mid + (".seen.bin" if seen else ".bin")), "<i2")
+    a = a.reshape(-1, 2 * slots + 3).astype(float)
+    a[a == -32768] = np.nan
+    return a[:, :2 * slots].reshape(len(a), slots, 2) / 100, a[:, 2 * slots:] / 100
+
+
+def struggles():
+    """Where the model fails: its error rate in situations fixed in advance (not tuned to the error
+    rates), all 7 matches at 5 fps."""
+    wrong, sit = [], {}
+    for mid in bench.match_ids():
+        with open(os.path.join(DATA, mid + ".json")) as handle:
+            d = json.load(handle)
+        n, step = d["frames"], d["step"]
+        truth25 = expand(d["truth"], n)
+        truth, model = truth25[::step], expand(d["model"], n)[::step]
+        players, ball = track(mid, d)
+        _, seen_ball = track(mid, d, seen=True)
+        keep = (truth != X) & (model != X)
+
+        lost = np.isnan(seen_ball[:, 0])
+        gap = np.zeros(len(lost), bool)
+        for a, b, c in runs(lost.astype(np.int8)):
+            gap[a:b] = c and (b - a) * step > 2 * 25
+        restart = np.flatnonzero((truth25[1:] != D) & (truth25[:-1] == D)) + 1
+        frame = np.arange(len(truth)) * step
+        k = np.clip(np.searchsorted(restart, frame), 1, len(restart) - 1)
+        near = np.minimum(np.abs(frame - restart[k - 1]), np.abs(restart[k] - frame)) <= 5 * 25
+        dist = np.linalg.norm(players - ball[:, None, :2], axis=2)
+        team = np.array([p["team"] for p in d["players"]])
+        with np.errstate(invalid="ignore"):
+            duel = ((dist[:, team == 0] < 3).any(1) & (dist[:, team == 1] < 3).any(1))
+            air = ball[:, 2] > 2
+        found = {"lost": gap, "restart": near, "duel": duel, "air": air}
+        found["clear"] = ~(gap | near | duel | air)
+        for key, v in found.items():
+            sit.setdefault(key, []).append(v[keep])
+        wrong.append((truth != model)[keep])
+    wrong = np.concatenate(wrong)
+    out = {"overall": round(float(wrong.mean()), 4), "situations": []}
+    for key, v in sit.items():
+        v = np.concatenate(v)
+        out["situations"].append([key, round(float(v.mean()), 4), round(float(wrong[v].mean()), 4)])
     return out
 
 
-def group_columns():
-    names = list(F.SYM) + list(T.TAG_SYM) + list(F.ANTI) + list(T.TAG_ANTI)
-    return {g: [names.index(f) for f in fs] for g, fs in GROUPS.items()}
+SURROGATE = ["tteam_last", "tteam_next", "tteam_past125", "tteam_fut125", "dd", "dd_r50", "dd_last", "dd_next",
+             "terr", "pc_ball", "pc_last", "tag_team", "spread"]   # antisymmetric features a reader can follow
 
 
-def waterfall(example):
-    import shap
+def surrogate():
+    """A depth-2 tree that imitates the player's "Who has it?" call (blended r >= 0.5) on the frames the
+    model puts in play, written from the side of team A: the team with more touches in the last 5 s
+    (if tied, the next team to touch, then the last). Fidelity is out-of-match: trees fitted on six
+    matches, scored on the seventh."""
+    from sklearn.tree import DecisionTreeClassifier
     with open(os.path.join(ROOT, "configs", "model.json")) as handle:
         cfg = json.load(handle)
-    mid, f0, step = example["match"], example["f0"], example["step"]
-    heads, _ = P.train([m for m in bench.match_ids() if m != mid], cfg["train_control_s"], cfg["stride"],
-                       cfg["tags"])
-    s, a = T.with_tags(mid, cfg["tags"])[0]
-    at = np.arange(f0, f0 + example["frames"], step)
-    fwd, swp = np.hstack([s[at], a[at]]), np.hstack([s[at], -a[at]])
-    ex = shap.TreeExplainer(heads["r"])
-    phi = (ex.shap_values(fwd) - ex.shap_values(swp)) / 2
-    margin = (heads["r"].decision_function(fwd) - heads["r"].decision_function(swp)) / 2
-    assert np.allclose(phi.sum(1), margin, atol=1e-3), "SHAP values do not add up to the head's output"
-    cols = group_columns()
-    return {"groups": list(GROUPS), "phi": [[round(float(p[c].sum()), 3) for c in cols.values()] for p in phi]}
+    names = list(F.ANTI) + list(T.TAG_ANTI)
+    cols = [names.index(f) for f in SURROGATE]
+    Xs, Ys, truths, groups, touched, runs_ = [], [], [], [], 0, 0
+    for mid in bench.match_ids():
+        with open(os.path.join(DATA, mid + ".json")) as handle:
+            d = json.load(handle)
+        n, step = d["frames"], d["step"]
+        truth, model = expand(d["truth"], n)[::step], expand(d["model"], n)[::step]
+        s, a = T.with_tags(mid, cfg["tags"])[0]
+        assert len(a) == n
+        t = (s[:, F.SYM.index("btouch")] > F.TOUCH_DV) & (s[:, F.SYM.index("dmin")] < F.TOUCH_R)
+        touched, runs_ = touched + t.sum(), runs_ + (t[1:] & ~t[:-1]).sum()
+        keep = (model == H) | (model == A)
+        Xs.append(np.nan_to_num(a[::step][keep]))
+        Ys.append(np.array(d["r"])[keep] >= 128)
+        truths.append(truth[keep])
+        groups.append(np.full(keep.sum(), mid))
+    X_, Y, truth, G = np.vstack(Xs), np.concatenate(Ys), np.concatenate(truths), np.concatenate(groups)
+    team_a = np.sign(X_[:, names.index("tteam_past125")])
+    for f in ("tteam_next", "tteam_last"):
+        team_a = np.where(team_a == 0, np.sign(X_[:, names.index(f)]), team_a)
+    team_a = np.where(team_a == 0, 1, team_a)
+    Xa, Ya = X_[:, cols] * team_a[:, None], Y == (team_a > 0)      # features and target from A's side
+
+    def tree(rows):
+        return DecisionTreeClassifier(max_depth=2, min_samples_leaf=200, random_state=0).fit(Xa[rows], Ya[rows])
+    says_a = np.zeros(len(Y), bool)
+    fid, alone = [], []
+    for mid in bench.match_ids():
+        test = G == mid
+        says_a[test] = tree(~test).predict(Xa[test])
+        fid.append(float((says_a[test] == Ya[test]).mean()))
+        alone.append(float(Ya[test].mean()))
+    t = tree(np.ones(len(Y), bool)).tree_
+    # the page words the tree as "the other team iff spread <= s and touch lead <= l": check it still is
+    L, R = t.children_left, t.children_right
+    leaf_a = lambda i: L[i] < 0 and t.value[i][0].argmax() == 1
+    assert SURROGATE[t.feature[0]] == "spread" and SURROGATE[t.feature[L[0]]] == "tteam_past125", "tree changed"
+    assert not leaf_a(L[L[0]]) and leaf_a(R[L[0]]) and leaf_a(R[R[0]]) and leaf_a(L[R[0]]), "tree changed"
+    s_t, l_t = float(t.threshold[0]), float(t.threshold[L[0]])
+    other = (Xa[:, SURROGATE.index("spread")] <= s_t) & (Xa[:, SURROGATE.index("tteam_past125")] <= l_t)
+    live = (truth == H) | (truth == A)
+    rules_home = says_a == (team_a > 0)
+    return {
+        "fidelity": round(float(np.mean(fid)), 4), "per_match": [round(f, 4) for f in fid],
+        "touch_only": round(float(np.mean(alone)), 4),
+        "area_less": round(1 - float(np.exp(s_t)), 3),
+        "lead_touches": round(l_t * 126 / (touched / runs_), 1),           # 126-frame window, frames per touch
+        "branches": [[round(float(v.mean()), 4), round(float((Ya[v] == want).mean()), 4)]
+                     for v, want in ((other, False), (~other, True))],
+        "truth": {"model": round(float((Y == (truth == H))[live].mean()), 4),
+                  "rules": round(float((rules_home == (truth == H))[live].mean()), 4)},
+    }
+
+
+WHATIF = {"min_live": [13, 25, 38, 63, 100, 150],     # frames: shortest possession
+          "min_dead": [25, 50, 75, 100, 150, 200],    # frames: shortest stoppage
+          "gamma": [0.0, 1.0, 2.0, 4.0, 6.0, 8.0]}    # log bonus on a direct change of owner
+
+
+def _whatif_match(args):
+    mid, cfg, example = args
+    import export_site as S
+    truth, q, r, period, p_alive, stats = S.decoder_inputs(mid, cfg)
+    out = {}
+    for ml, md, g in itertools.product(*WHATIF.values()):
+        c = dict(cfg, min_live=ml, min_dead=md, switch=dict(cfg["switch"], gamma=g))
+        pred = P.decode(q, r, period, {"p_alive": p_alive}, stats, c)
+        keep = (truth != X) & (pred != X)
+        clip = None
+        if mid == example["match"]:
+            f0 = example["f0"]
+            clip = [[max(a, f0) - f0, min(b, f0 + example["frames"]) - f0, c_]
+                    for a, b, c_ in runs(pred) if b > f0 and a < f0 + example["frames"]]
+        out[(ml, md, g)] = (bench.quick_score(truth, pred, period)[0], possessions(pred),
+                            int((truth == pred)[keep].sum()), int(keep.sum()), clip)
+    return mid, out
+
+
+def whatif(example):
+    """The decoder re-run on all seven matches for a grid of its three main settings (everything else
+    as shipped): mean spellF1, possessions, agreement, and the 40 s example. The shipped setting is in
+    the grid and must reproduce the player exactly."""
+    from multiprocessing import Pool
+    with open(os.path.join(ROOT, "configs", "model.json")) as handle:
+        cfg = json.load(handle)
+    shipped = (cfg["min_live"], cfg["min_dead"], cfg["switch"]["gamma"])
+    assert all(v in WHATIF[k] for k, v in zip(WHATIF, shipped)), "shipped setting not in the grid"
+    with Pool(min(7, os.cpu_count() or 1)) as pool:
+        per = dict(pool.map(_whatif_match, [(mid, cfg, example) for mid in bench.match_ids()]))
+    for mid, res in per.items():
+        with open(os.path.join(DATA, mid + ".json")) as handle:
+            d = json.load(handle)
+        assert abs(res[shipped][0] - d["score"]["spell_f1"]) < 1e-4, "shipped setting differs from the player"
+    grid = []
+    for key in itertools.product(*WHATIF.values()):
+        rs = [per[mid][key] for mid in bench.match_ids()]
+        grid.append([round(float(np.mean([x[0] for x in rs])), 4), sum(x[1] for x in rs),
+                     round(sum(x[2] for x in rs) / sum(x[3] for x in rs), 4), per[example["match"]][key][4]])
+    return {"axes": WHATIF, "shipped": list(shipped), "grid": grid}
 
 
 def main():
     matches, decoding, example, errors = from_site()
     out = {"matches": sorted(matches, key=lambda m: -m["spell_f1"]), "errors": errors, "decoding": decoding,
-           "example": example, "shap": shap_groups()}
-    example["waterfall"] = waterfall(example)
+           "example": example, "struggles": struggles(), "surrogate": surrogate(), "whatif": whatif(example)}
     with open(os.path.join(DATA, "insights.json"), "w") as handle:
         json.dump(out, handle, separators=(",", ":"))
-    for k in ("alive", "owner"):
-        print(k, out["shap"][k][:4])
     print("errors", errors)
     print("example", example["match"], example["f0"], "size", os.path.getsize(os.path.join(DATA, "insights.json")))
 

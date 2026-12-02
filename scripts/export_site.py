@@ -63,6 +63,12 @@ def runs(lab):
 
 def predict(mid, cfg):
     """(truth, pred, q, r) for one bench match, as in scripts/switch_eval.py's fold, copy 0."""
+    truth, q, r, period, p_alive, stats = decoder_inputs(mid, cfg)
+    return truth, P.decode(q, r, period, {"p_alive": p_alive}, stats, cfg), q, r
+
+
+def decoder_inputs(mid, cfg):
+    """(truth, q, r, period, p_alive, stats): what the decoder gets for one bench match, copy 0."""
     mids = bench.match_ids()
     matches = {m: bench.load_match(m) for m in mids}
     lab = {m: bench.controlled_labels(matches[m]["label"], matches[m]["period"], cfg["train_control_s"])
@@ -72,8 +78,7 @@ def predict(mid, cfg):
     stats = P.transition_stats([lab[m] for m in train], [matches[m]["period"] for m in train])
     q, r, _ = oof(mids, cfg)[mid][0]
     r = P.blend_owner(r, np.load(NN_OOF)["{}_r0".format(mid)], cfg["owner_nn"]["weight"])
-    pred = P.decode(q, r, matches[mid]["period"], {"p_alive": p_alive}, stats, cfg)
-    return lab[mid], pred, q, r
+    return lab[mid], q, r, matches[mid]["period"], p_alive, stats
 
 
 def roster(mid, n_slots):

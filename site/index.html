@@ -290,48 +290,76 @@
 
     <section class="tech-sec" id="explain">
       <h2>7. Inside the model, on the seven open matches</h2>
-      <p>Everything below comes from the seven Sportec DFL matches the player shows, with the same
-        out-of-fold predictions: each match is predicted by heads that never saw it.</p>
+      <p>The seven DFL matches the player shows, each one predicted by a model that never saw it.</p>
 
       <h3>How often it is right, and what it confuses</h3>
-      <p class="muted">All seven matches, every frame. Read a row: what really happened, then what the model said.</p>
+      <p class="muted">Read a row: what really happened, then what the model said.</p>
       <table id="confusion" class="confusion"></table>
       <p id="confusion-line"></p>
 
       <h3>When it is wrong, it is usually just a moment off</h3>
-      <p id="timing-line"></p>
+      <p class="muted">Time from the nearest real change, for every wrong frame.</p>
       <ol id="timing" class="shap timing"></ol>
+      <p id="timing-line"></p>
+
+      <h3>Where it struggles</h3>
+      <p class="muted">How often it is wrong in each situation (share of match time in brackets).</p>
+      <ol id="trust-situ" class="shap timing situ"></ol>
+      <p id="situ-line"></p>
 
       <h3>Match by match</h3>
       <table id="per-match" class="tech-table per-match"></table>
 
-      <h3>What each head looks at</h3>
-      <p class="muted">Share of each head's decisions explained by a family of features (mean |SHAP| of the
-        gradient-boosted heads as shipped, summed within each family, 4,200 random frames). The
-        ownership estimate in the player also blends in the neural owner head (75% weight, in log-odds),
-        which this chart does not cover.</p>
-      <div class="two-col">
-        <div class="card"><h3>Ball in play?</h3><ol id="shap-alive" class="shap"></ol></div>
-        <div class="card"><h3>Who has it?</h3><ol id="shap-owner" class="shap"></ol></div>
-      </div>
-      <p>Who touched the ball last, and who touches it next, settles most ownership calls: a touch is a
-        jump in ball velocity next to a player. Whether the ball is in play depends on where it was last
-        seen, how fast it moves and how fast the players run, since everybody slows down at a stoppage.</p>
+      <h3>The model in two rules</h3>
+      <p class="muted">A small decision tree that imitates the model's "Who has it?".</p>
+      <ol id="rules" class="rules"></ol>
+      <p id="rules-line"></p>
+      <details class="how"><summary>How this is computed</summary><p id="rules-how"></p></details>
 
       <h3>From frames to possessions</h3>
       <p id="decode-line"></p>
-      <canvas id="decode" class="multiples" aria-label="Forty seconds of one match: per-frame guess, decoded sequence and truth"></canvas>
-      <p id="decode-key" class="key"></p>
-
-      <h3>Why does it think so at this moment? (local SHAP)</h3>
-      <p class="muted">Pick a moment by clicking the chart above or with the slider. Each family of features
-        pushes the ownership estimate toward one team, starting from exactly 50/50: the head looks at the match
-        from both teams' sides and averages, so it has no home bias.</p>
-      <label class="wf-pick">Moment <input type="range" id="wf-at" min="0" value="75"> <span id="wf-clock"></span></label>
-      <div id="waterfall" class="waterfall"></div>
-      <p class="table-note">Bars and numbers are in log-odds, the scale on which SHAP values add up: +1 multiplies
-        the odds for that team by about 2.7. The axis shows what that means in probability. This explains the gradient-boosted owner head trained without this match; the
-        player's curve also blends in the neural owner head, so the two can differ slightly.</p>
+      <p class="muted">Drag the chart to pick a moment: below, what the neural network (three quarters of the
+        ownership estimate) sees then, and which players pushed its answer. The sliders change the decoder.</p>
+      <div class="explorer">
+        <div class="explorer-top">
+          <canvas id="decode" class="multiples" tabindex="0" role="slider" aria-valuemin="0"
+            aria-label="Forty seconds of one match: per-frame guess, decoded sequence and truth. Drag or use the arrow keys to pick the moment explained below"></canvas>
+          <p id="decode-key" class="key"></p>
+        </div>
+        <div class="whatif">
+          <label><span>Shortest possession</span> <b id="wi-live-v"></b><input type="range" id="wi-live" min="0" max="5" step="1"></label>
+          <label><span>Shortest stoppage</span> <b id="wi-dead-v"></b><input type="range" id="wi-dead" min="0" max="5" step="1"></label>
+          <label><span>Bonus for a direct change of owner</span> <b id="wi-gamma-v"></b><input type="range" id="wi-gamma" min="0" max="5" step="1"></label>
+          <button type="button" id="wi-reset">Reset</button>
+        </div>
+        <p id="whatif-line"></p>
+        <div id="nn" class="nn-panel" hidden>
+          <div>
+            <p class="wf-pick">What the network sees at <span id="wf-clock"></span></p>
+            <canvas id="nn-pitch" aria-label="What the neural network sees at the chosen moment"></canvas>
+            <p id="nn-key" class="key"></p>
+          </div>
+          <div>
+            <p class="wf-pick">Which players pushed its answer, and toward which team</p>
+            <div id="nn-waterfall" class="waterfall"></div>
+          </div>
+        </div>
+      </div>
+      <details class="how"><summary>How this is computed</summary>
+        <p>The sliders change the decoder's settings; every combination is decoded in advance on all seven matches,
+          with the rest of the model as shipped. The settings were chosen on these same matches, so this shows how
+          sensitive the result is, not how it would do on a new match.</p>
+        <p>The network never sees names or shirt numbers: only the ball and the players, sorted by distance to it.
+          The pitch is the degraded tracking it gets (as in "What the model sees"): missing players, noise and
+          sometimes a phantom ball (drag to 48:18 to see one in the corner). Halos: how strongly each player's group
+          pushes, in the colour of the team it pushes toward.</p>
+        <p>Exact Shapley values (Shapley, 1953; SHAP, Lundberg &amp; Lee, 2017) of the network's log-odds with eight
+          "players": for each team, the nearest player to the ball, the 2nd, the 3rd–5th and the rest. A group that
+          does not play is hidden, as the network already does with missing players; with nobody on the pitch it says
+          exactly 50/50, and the eight values add up to its answer. Bars are in log-odds (+1 multiplies the odds by
+          about 2.7); the axis shows the probability. These are the three networks trained on all seven matches (on
+          this match they agree with the out-of-fold ones to a correlation of 0.998); the curve above also blends in
+          the boosted trees, so the two can differ slightly.</p></details>
 
       <p class="tech-links">
         <a class="btn-link" href="https://github.com/Snah-s/build_up_viz/blob/main/report/Build_Up_Viz.pdf" target="_blank" rel="noopener">Read full technical PDF ↗</a>
