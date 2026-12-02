@@ -53,7 +53,7 @@ function updateUrl() {
   const u = new URL(location.href);
   u.searchParams.set("mode", MODE);
   if (MODE !== "tech") u.searchParams.set("match", MATCH);
-  if (view === "seen") u.searchParams.set("view", "seen"); else u.searchParams.delete("view");
+  u.searchParams.delete("view");   // ?view=seen is read once on load, never written: no link or history entry opens the noisy view by accident
   history.replaceState(null, "", u);
 }
 
