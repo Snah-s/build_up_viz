@@ -31,7 +31,7 @@ function ensureYouTube(videoId) {
     yt = new YT.Player("yt", {
       host: "https://www.youtube-nocookie.com",
       videoId: ytPendingId,
-      playerVars: { rel: 0, playsinline: 1 },
+      playerVars: { rel: 0, playsinline: 1, hl: LANG },
       events: {
         onReady: () => {
           ytReady = true;
@@ -173,14 +173,16 @@ function pauseVideo() {
 function drawVideo() {
   if (MODE !== "video" || !videos.length) return;
   let text, canWatch = false;
-  if (vi >= videos.length) text = "The highlights video is not available in your country.";
-  else if (!marks.length) text = SYNC ? "No marks yet: use the sync panel below." : "This video is not synced with the tracking yet.";
-  else if (ytPlaying) text = frameAtVideo(vClock.v) === null ? "Replay or studio: the pitch holds." : "Live play: the pitch follows the video.";
+  if (vi >= videos.length) text = tr("The highlights video is not available in your country.", "El video de resúmenes no está disponible en tu país.");
+  else if (!marks.length) text = SYNC ? "No marks yet: use the sync panel below." : tr("This video is not synced with the tracking yet.", "Este video aún no está sincronizado con el tracking.");
+  else if (ytPlaying) text = frameAtVideo(vClock.v) === null ? tr("Replay or studio: the pitch holds.", "Repetición o estudio: el campo se queda quieto.")
+    : tr("Live play: the pitch follows the video.", "Juego en vivo: el campo sigue al video.");
   else {
     canWatch = videoAtFrame(t) !== null;
-    text = canWatch ? "This moment is in the video." : "Play the video, or pick a moment in the Video lane.";
+    text = canWatch ? tr("This moment is in the video.", "Este momento está en el video.")
+      : tr("Play the video, or pick a moment in the Video lane.", "Reproduce el video o elige un momento en la línea Video.");
   }
-  const src = vi < videos.length ? `${videos[vi].channel} on YouTube. ` : "";
+  const src = vi < videos.length ? `${videos[vi].channel} ${tr("on YouTube", "en YouTube")}. ` : "";
   const note = $("#video-note");
   if (note.textContent !== src + text) note.textContent = src + text;
   $("#video-watch").hidden = !canWatch || !yt;

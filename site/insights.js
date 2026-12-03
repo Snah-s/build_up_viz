@@ -4,6 +4,7 @@
 
 let INSIGHTS = null;
 let NN = null;               // data/insights_nn.json (scripts/export_nn_insights.py), optional
+let insightsLang = null;     // the language the section's text is written in
 let wfAt = 0;                // the moment the network's explanation shows: 5 fps step of the 40 s example
 const gutter = (w) => (w < 600 ? 108 : 128);
 const css = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
@@ -13,14 +14,18 @@ async function drawInsights() {
     INSIGHTS = await fetch("data/insights.json", NO_CACHE).then((r) => r.json()).catch(() => null);
     if (!INSIGHTS) return;
     NN = await fetch("data/insights_nn.json", NO_CACHE).then((r) => r.json()).catch(() => null);
+    whatif();
+    if (NN) { $("#nn").hidden = false; momentPicker(); }
+  }
+  if (insightsLang !== LANG) {
+    insightsLang = LANG;
     confusion();
     timing();
     struggles();
     perMatch();
     rules();
     decodeLine();
-    whatif();
-    if (NN) { $("#nn").hidden = false; momentPicker(); }
+    whatifText();
   }
   drawDecode();
   drawNN();
@@ -58,40 +63,44 @@ function momentPicker() {
 
 // ---------- errors ----------
 const STRIP = 12;            // height of a label strip in the decoding example
-const KINDS = ["Home team has it", "Away team has it", "Ball out of play"];
+const kinds = () => [tr("Home team has it", "El local lo tiene"), tr("Away team has it", "El visitante lo tiene"),
+  tr("Ball out of play", "Juego detenido")];
 const pctOf = (x) => `${Math.round(100 * x)}%`;
 
 // Rows: truth, normalised so each row sums to 100%; the diagonal is what it gets right.
 function confusion() {
   const c = INSIGHTS.errors.confusion, rows = c.map((r) => r.map((v) => v / r.reduce((a, b) => a + b, 0)));
   const cell = (v, right) => `<td class="${right ? "right" : "wrong"}" style="--v:${v}">${pctOf(v)}</td>`;
-  $("#confusion").innerHTML = `<thead><tr><th>Really</th>${KINDS.map((k) => `<th>Model: ${k.toLowerCase()}</th>`).join("")}</tr></thead>`
-    + `<tbody>${rows.map((r, i) => `<tr><th>${KINDS[i]}</th>${r.map((v, j) => cell(v, i === j)).join("")}</tr>`).join("")}</tbody>`;
+  const K = kinds();
+  $("#confusion").innerHTML = `<thead><tr><th>${tr("Really", "En realidad")}</th>${K.map((k) => `<th>${tr("Model", "Modelo")}: ${k.toLowerCase()}</th>`).join("")}</tr></thead>`
+    + `<tbody>${rows.map((r, i) => `<tr><th>${K[i]}</th>${r.map((v, j) => cell(v, i === j)).join("")}</tr>`).join("")}</tbody>`;
   const diag = rows.map((r, i) => r[i]);
-  $("#confusion-line").innerHTML = `It gets each case right <b>${pctOf(Math.min(...diag))}–${pctOf(Math.max(...diag))}</b>`
-    + ` of the time; home and away are treated the same.`;
+  const range = `<b>${pctOf(Math.min(...diag))}–${pctOf(Math.max(...diag))}</b>`;
+  $("#confusion-line").innerHTML = tr(`It gets each case right ${range} of the time; home and away are treated the same.`,
+    `Acierta cada caso el ${range} de las veces; trata igual al local y al visitante.`);
 }
 
 function timing() {
   const t = INSIGHTS.errors.timing, near = t.filter(([, hi]) => hi !== null && hi <= 2).reduce((s, r) => s + r[2], 0);
-  $("#timing-line").innerHTML = `<b>${pctOf(near)}</b> of its errors fall less than 2 s from a real change:`
-    + ` the right team, a moment early or late.`;
+  $("#timing-line").innerHTML = tr(`<b>${pctOf(near)}</b> of its errors fall less than 2 s from a real change:`
+    + ` the right team, a moment early or late.`,
+  `El <b>${pctOf(near)}</b> de sus errores cae a menos de 2 s de un cambio real: el equipo correcto, un momento antes o después.`);
   const top = Math.max(...t.map((r) => r[2]));
-  $("#timing").innerHTML = t.map(([lo, hi, v]) => `<li><span>${hi === null ? `more than ${lo} s` : `${lo}–${hi} s`}</span>`
+  $("#timing").innerHTML = t.map(([lo, hi, v]) => `<li><span>${hi === null ? tr(`more than ${lo} s`, `más de ${lo} s`) : `${lo}–${hi} s`}</span>`
     + `<i style="width:${(100 * v) / top}%"></i><b>${pctOf(v)}</b></li>`).join("");
 }
 
 // ---------- where it struggles ----------
-const SITUATIONS = {
-  air: "Balls in the air (above 2 m)",
-  duel: "Duels: both teams within 3 m of the ball",
-  lost: "Tracking lost the ball for over 2 s",
-  restart: "Within 5 s of a restart",
-  clear: "None of these (calm play)",
-};
+const situations = () => ({
+  air: tr("Balls in the air (above 2 m)", "Balones por el aire (a más de 2 m)"),
+  duel: tr("Duels: both teams within 3 m of the ball", "Duelos: los dos equipos a menos de 3 m del balón"),
+  lost: tr("Tracking lost the ball for over 2 s", "El tracking perdió el balón más de 2 s"),
+  restart: tr("Within 5 s of a restart", "A menos de 5 s de una reanudación"),
+  clear: tr("None of these (calm play)", "Ninguna de estas (juego tranquilo)"),
+});
 
 function struggles() {
-  const t = INSIGHTS.struggles;
+  const t = INSIGHTS.struggles, SITUATIONS = situations();
   const rows = Object.keys(SITUATIONS).map((k) => t.situations.find((r) => r[0] === k)), worst = Math.max(...rows.map((r) => r[2]));
   $("#trust-situ").innerHTML = rows.map(([k, share, err]) => `<li><span>${SITUATIONS[k]} <small class="muted">(${pctOf(share)})</small></span>`
     + `<i style="width:${(100 * err) / worst}%"></i><b>${pctOf(err)}</b></li>`).join("");
@@ -99,9 +108,11 @@ function struggles() {
   const hard = ["air", "duel", "lost", "restart"].sort((a, b) => by[b] - by[a]);
   const lc = (k) => SITUATIONS[k].split(/[:(]/)[0].trim().toLowerCase();
   const lost = rows.find((r) => r[0] === "lost");
-  $("#situ-line").innerHTML = `Wrong <b>${pctOf(t.overall)}</b> of the time overall, <b>${pctOf(by.clear)}</b> in calm play.`
-    + ` Hardest: ${lc(hard[0])} and ${lc(hard[1])}. Almost half of all errors`
-    + ` (<b>${pctOf((lost[1] * lost[2]) / t.overall)}</b>) come while the tracking has lost the ball.`;
+  const lostShare = `<b>${pctOf((lost[1] * lost[2]) / t.overall)}</b>`;
+  $("#situ-line").innerHTML = tr(`Wrong <b>${pctOf(t.overall)}</b> of the time overall, <b>${pctOf(by.clear)}</b> in calm play.`
+    + ` Hardest: ${lc(hard[0])} and ${lc(hard[1])}. Almost half of all errors (${lostShare}) come while the tracking has lost the ball.`,
+  `Se equivoca el <b>${pctOf(t.overall)}</b> del tiempo en total y el <b>${pctOf(by.clear)}</b> en juego tranquilo.`
+    + ` Lo más difícil: ${lc(hard[0])} y ${lc(hard[1])}. Casi la mitad de los errores (${lostShare}) ocurre mientras el tracking ha perdido el balón.`);
 }
 
 // ---------- neural network ----------
@@ -112,17 +123,20 @@ function nnTeams() {
 
 // The moment's input as the network gets it, with each player's group halo, plus the Shapley waterfall.
 const NN_RANKS = [[0, 1], [1, 2], [2, 5], [5, 14]];
+const NN_GROUPS_ES = ["Más cercano", "2.º más cercano", "3.º–5.º más cercanos", "6.º–14.º más cercanos"];  // = NN.groups
 
 function drawNN() {
   if (!NN) return;
   const { e, home, away, short } = nnTeams(), i = wfAt, phi = NN.local.phi[i], G = NN.groups.length;
   const m = INSIGHTS.matches.find((x) => x.id === e.match);
-  const when = `${clockText(m, e.f0 + i * e.step)} · ${(i * e.step / 25).toFixed(1)} s into the chart`;
+  const into = (i * e.step / 25).toFixed(1);
+  const when = `${clockText(m, e.f0 + i * e.step)} · ${tr(`${into} s into the chart`, `a los ${into} s del gráfico`)}`;
   $("#wf-clock").textContent = when;
   $("#decode").setAttribute("aria-valuenow", i);
   $("#decode").setAttribute("aria-valuetext", when);
-  const named = phi.map((v, k) => [`${short(k < G ? e.home : e.away)}: ${NN.groups[k % G].toLowerCase()}`, v]);
-  $("#nn-waterfall").innerHTML = waterfallHTML(named, "Start: only the ball", "The network's estimate", 8, "groups");
+  const named = phi.map((v, k) => [`${short(k < G ? e.home : e.away)}: ${tr(NN.groups[k % G], NN_GROUPS_ES[k % G]).toLowerCase()}`, v]);
+  $("#nn-waterfall").innerHTML = waterfallHTML(named, tr("Start: only the ball", "Inicio: solo el balón"),
+    tr("The network's estimate", "Estimación de la red"), 8, tr("groups", "grupos"));
 
   // shortcut: pitch size not exported; every Sportec open-data pitch is 105 x 68 m
   const cv = $("#nn-pitch"), [L, W] = [105, 68], pad = 3;
@@ -158,27 +172,40 @@ function drawNN() {
   g.stroke(); g.setLineDash([]);
   const disc = (c) => `<i class="bar" style="background:${c}"></i>`;
   $("#nn-key").innerHTML = [[home, e.home.name], [away, e.away.name]].map(([c, t]) => `<span>${disc(c)}${t}</span>`).join("")
-    + `<span>1, 2 = nearest players of each team</span><span>Ball: yellow if tracked now, dashed where last seen</span>`;
+    + `<span>${tr("1, 2 = nearest players of each team", "1, 2 = jugadores más cercanos de cada equipo")}</span>`
+    + `<span>${tr("Ball: yellow if tracked now, dashed where last seen", "Balón: amarillo si se ve ahora, discontinuo donde se vio por última vez")}</span>`;
 }
 
 
 // ---------- surrogate rules ----------
 function rules() {
   const r = INSIGHTS.surrogate, [other, mine] = r.branches;
-  const leaf = (title, [share]) => `<div class="card"><b>${title}</b><p class="muted">${pctOf(share)} of the time</p></div>`;
-  $("#rules").innerHTML = `<li><b>Team A</b> is the team that touched the ball more in the last 5 seconds.</li>`
-    + `<li>Is team A <b>more compact</b> than the other team, and not clearly ahead in touches?`
-    + `<div class="two-col">${leaf("Yes → the other team has it", other)}${leaf("No → team A has it", mine)}</div></li>`;
+  const leaf = (title, [share]) => `<div class="card"><b>${title}</b><p class="muted">${tr(`${pctOf(share)} of the time`, `${pctOf(share)} del tiempo`)}</p></div>`;
+  $("#rules").innerHTML = tr(`<li><b>Team A</b> is the team that touched the ball more in the last 5 seconds.</li>`
+    + `<li>Is team A <b>more compact</b> than the other team, and not clearly ahead in touches?`,
+  `<li>El <b>equipo A</b> es el que más tocó el balón en los últimos 5 segundos.</li>`
+    + `<li>¿Está el equipo A <b>más compacto</b> que el otro, sin una ventaja clara en toques?`)
+    + `<div class="two-col">${leaf(tr("Yes → the other team has it", "Sí → lo tiene el otro equipo"), other)}`
+    + `${leaf(tr("No → team A has it", "No → lo tiene el equipo A"), mine)}</div></li>`;
   const pm = r.per_match;
-  $("#rules-line").innerHTML = `These two rules give the model's answer <b>${pctOf(r.fidelity)}</b> of the time. Most of it is`
-    + ` "who has been touching the ball"; the rest is team shape: the team with the ball spreads out.`;
-  $("#rules-how").innerHTML = `A depth-2 tree fitted to the model's answers (not to the truth) while the ball is in play,`
+  $("#rules-line").innerHTML = tr(`These two rules give the model's answer <b>${pctOf(r.fidelity)}</b> of the time. Most of it is`
+    + ` "who has been touching the ball"; the rest is team shape: the team with the ball spreads out.`,
+  `Estas dos reglas dan la respuesta del modelo el <b>${pctOf(r.fidelity)}</b> del tiempo. Casi todo es`
+    + ` «quién ha estado tocando el balón»; el resto es la forma del equipo: el que tiene el balón se abre.`);
+  $("#rules-how").innerHTML = tr(`A depth-2 tree fitted to the model's answers (not to the truth) while the ball is in play,`
     + ` written from the side of team A (if neither team touched it in the last 5 s, team A touches it next) so both`
     + ` teams get the same treatment. "More compact": its players spread over at least ${pctOf(r.area_less)} less area;`
     + ` "clearly ahead": more than about ${Math.round(r.lead_touches)} touches. Agreement measured on matches the tree`
     + ` was not fitted on: ${pctOf(Math.min(...pm))}–${pctOf(Math.max(...pm))} per match; rule 1 alone, ${pctOf(r.touch_only)}.`
     + ` In the "Yes" case the model agrees only ${pctOf(other[1])} of the time. Against the truth: rules`
-    + ` ${pctOf(r.truth.rules)}, model ${pctOf(r.truth.model)}.`;
+    + ` ${pctOf(r.truth.rules)}, model ${pctOf(r.truth.model)}.`,
+  `Un árbol de profundidad 2 ajustado a las respuestas del modelo (no a la realidad) mientras el balón está en juego,`
+    + ` escrito desde el lado del equipo A (si ningún equipo lo tocó en los últimos 5 s, el equipo A es el siguiente en tocarlo)`
+    + ` para que los dos equipos reciban el mismo trato. «Más compacto»: sus jugadores ocupan al menos un ${pctOf(r.area_less)}`
+    + ` menos de área; «ventaja clara»: más de unos ${Math.round(r.lead_touches)} toques. Coincidencia medida en partidos con`
+    + ` los que no se ajustó el árbol: ${pctOf(Math.min(...pm))}–${pctOf(Math.max(...pm))} por partido; la regla 1 sola,`
+    + ` ${pctOf(r.touch_only)}. En el caso «Sí» el modelo coincide solo el ${pctOf(other[1])} del tiempo. Frente a la`
+    + ` realidad: reglas ${pctOf(r.truth.rules)}, modelo ${pctOf(r.truth.model)}.`);
 }
 
 function clockText(m, f) {
@@ -188,10 +215,11 @@ function clockText(m, f) {
 }
 
 function perMatch() {
-  $("#per-match").innerHTML = `<thead><tr><th>Match</th><th>Agrees</th><th>spellF1</th><th>Longest error</th></tr></thead><tbody>`
+  $("#per-match").innerHTML = `<thead><tr><th>${tr("Match", "Partido")}</th><th>${tr("Agrees", "Coincide")}</th>`
+    + `<th>spellF1</th><th>${tr("Longest error", "Error más largo")}</th></tr></thead><tbody>`
     + INSIGHTS.matches.map((m, i) => `<tr><td>${m.home} ${m.result.replace(":", "–")} ${m.away}</td>`
       + `<td>${pctOf(m.agree)}</td><td>${m.spell_f1.toFixed(2)}</td>`
-      + `<td><button data-i="${i}">▶ ${Math.round((m.longest[1] - m.longest[0]) / 25)} s at ${clockText(m, m.longest[0])}</button></td></tr>`).join("")
+      + `<td><button data-i="${i}">▶ ${Math.round((m.longest[1] - m.longest[0]) / 25)} s ${tr("at", "en el")} ${clockText(m, m.longest[0])}</button></td></tr>`).join("")
     + "</tbody>";
   $("#per-match").onclick = async (e) => {
     const m = INSIGHTS.matches[e.target.closest("[data-i]")?.dataset.i];
@@ -207,14 +235,18 @@ function perMatch() {
 function decodeLine() {
   const sum = (k) => INSIGHTS.decoding.reduce((s, d) => s + d[k], 0).toLocaleString("en");
   const e = INSIGHTS.example, m = INSIGHTS.matches.find((x) => x.id === e.match);
-  $("#decode-line").innerHTML = `Read frame by frame, the model would see <b>${sum("per_frame")}</b> possessions.`
+  $("#decode-line").innerHTML = tr(`Read frame by frame, the model would see <b>${sum("per_frame")}</b> possessions.`
     + ` The decoder, which knows a possession lasts seconds, makes <b>${sum("decoded")}</b> (DFL: ${sum("truth")}).`
-    + ` Below, 40 seconds of ${e.home.name} – ${e.away.name}.`;
+    + ` Below, 40 seconds of ${e.home.name} – ${e.away.name}.`,
+  `Leído fotograma a fotograma, el modelo vería <b>${sum("per_frame")}</b> posesiones.`
+    + ` El decodificador, que sabe que una posesión dura segundos, deja <b>${sum("decoded")}</b> (DFL: ${sum("truth")}).`
+    + ` Abajo, 40 segundos de ${e.home.name} – ${e.away.name}.`);
 }
 
 function drawDecode() {
   const cv = $("#decode"), e = INSIGHTS.example;
-  const CURVE = 64, rows = [["Per-frame guess", e.per_frame], ["After the decoder", whatifCell()[3]], ["Truth", e.truth]];
+  const CURVE = 64, rows = [[tr("Per-frame guess", "Por fotograma"), e.per_frame],
+    [tr("After the decoder", "Tras decodificar"), whatifCell()[3]], [tr("Truth", "Real"), e.truth]];
   const fitted = fit(cv, CURVE + 14 + rows.length * (STRIP + 10) + 16);
   if (!fitted) return;
   const { ctx: g, w, h } = fitted, gut = gutter(w), pw = w - gut, n = e.frames;
@@ -238,8 +270,8 @@ function drawDecode() {
   g.fillStyle = INK;
   g.fillRect(gut, mid, pw, 1);
   g.fillStyle = "#6b6c68";
-  g.fillText("Who has it?", 0, mid - 7);
-  g.fillText("per-frame estimate", 0, mid + 8);
+  g.fillText(tr("Who has it?", "¿Quién lo tiene?"), 0, mid - 7);
+  g.fillText(tr("per-frame estimate", "por fotograma"), 0, mid + 8);
 
   rows.forEach(([label, runs], i) => {
     const y = CURVE + 14 + i * (STRIP + 10);
@@ -266,28 +298,30 @@ function drawDecode() {
     g.fillText(`${s} s`, x(s * 25), h);
   }
   const bar = (c) => `<i class="bar" style="background:${c}"></i>`;
-  const keys = [[home, e.home.name], [away, e.away.name], [dead, "Dead ball"]];
-  if (e.q.some((q) => q < 128)) keys.push(["rgba(28,29,31,0.15)", "Grey band: the other head thinks the ball is dead"]);
+  const keys = [[home, e.home.name], [away, e.away.name], [dead, tr("Dead ball", "Juego detenido")]];
+  if (e.q.some((q) => q < 128)) keys.push(["rgba(28,29,31,0.15)", tr("Grey band: the other head thinks the ball is dead",
+    "Banda gris: la otra cabeza cree que el juego está detenido")]);
   $("#decode-key").innerHTML = keys.map(([c, t]) => `<span>${bar(c)}${t}</span>`).join("");
 }
 
 // ---------- decoder what-if ----------
 const WI = ["live", "dead", "gamma"];
+const WI_FMT = [(f) => `${(f / 25).toFixed(1)} s`, (f) => `${(f / 25).toFixed(1)} s`, (g) => (g ? `+${g}` : tr("none", "ninguna"))];
 
+// Binds the sliders once, at the shipped settings.
 function whatif() {
   const w = INSIGHTS.whatif, axes = Object.values(w.axes);
-  const fmt = [(f) => `${(f / 25).toFixed(1)} s`, (f) => `${(f / 25).toFixed(1)} s`, (g) => (g ? `+${g}` : "none")];
   const reset = () => WI.forEach((k, a) => { $(`#wi-${k}`).value = axes[a].indexOf(w.shipped[a]); });
-  WI.forEach((k, a) => {
-    $(`#wi-${k}`).oninput = () => {
-      $(`#wi-${k}-v`).textContent = fmt[a](axes[a][+$(`#wi-${k}`).value]);
-      drawDecode();
-      whatifLine();
-    };
-  });
-  $("#wi-reset").onclick = () => { reset(); WI.forEach((k) => $(`#wi-${k}`).oninput()); };
+  const changed = () => { drawDecode(); whatifText(); };
+  WI.forEach((k) => { $(`#wi-${k}`).oninput = changed; });
+  $("#wi-reset").onclick = () => { reset(); changed(); };
   reset();
-  WI.forEach((k, a) => { $(`#wi-${k}-v`).textContent = fmt[a](axes[a][+$(`#wi-${k}`).value]); });
+}
+
+// The sliders' values and the score line, in the current language.
+function whatifText() {
+  const axes = Object.values(INSIGHTS.whatif.axes);
+  WI.forEach((k, a) => { $(`#wi-${k}-v`).textContent = WI_FMT[a](axes[a][+$(`#wi-${k}`).value]); });
   whatifLine();
 }
 
@@ -304,12 +338,15 @@ function whatifLine() {
   const gain = Math.max(...w.grid.map((c) => c[0])) - base[0];
   const diff = (v, b, digits, unit = "") => {
     const d = v - b;
-    return Math.abs(d) < 0.5 * 10 ** -digits ? "same as shipped"
-      : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(digits)}${unit} vs shipped`;
+    return Math.abs(d) < 0.5 * 10 ** -digits ? tr("same as shipped", "igual que la versión entregada")
+      : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(digits)}${unit} ${tr("vs shipped", "frente a la entregada")}`;
   };
-  $("#whatif-line").innerHTML = `All seven matches: spellF1 <b>${cell[0].toFixed(3)}</b> (${diff(cell[0], base[0], 3)}),`
-    + ` <b>${cell[1].toLocaleString("en")}</b> possessions (DFL: ${truth.toLocaleString("en")}).`
-    + `${gain < 0.0005 ? " No combination scores higher than the shipped one." : ""}`;
+  const n = `<b>${cell[1].toLocaleString("en")}</b>`, f1 = `<b>${cell[0].toFixed(3)}</b>`;
+  $("#whatif-line").innerHTML = tr(`All seven matches: spellF1 ${f1} (${diff(cell[0], base[0], 3)}),`
+    + ` ${n} possessions (DFL: ${truth.toLocaleString("en")}).`
+    + `${gain < 0.0005 ? " No combination scores higher than the shipped one." : ""}`,
+  `Los siete partidos: spellF1 ${f1} (${diff(cell[0], base[0], 3)}), ${n} posesiones (DFL: ${truth.toLocaleString("en")}).`
+    + `${gain < 0.0005 ? " Ninguna combinación puntúa más que la entregada." : ""}`);
 }
 
 // ---------- waterfall ----------
@@ -329,7 +366,7 @@ function waterfallHTML(named, start, end, keep, otherWord) {
   const home = laneColor(e.home), away = awayColor(home, e.away), short = (t) => t.name.split(" ").pop();
   const order = [...named].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const rows = order.slice(0, keep);
-  if (order.length > keep) rows.push([`Other ${order.length - keep} ${otherWord}`, order.slice(keep).reduce((s, r) => s + r[1], 0)]);
+  if (order.length > keep) rows.push([`${tr("Other", "Otros")} ${order.length - keep} ${otherWord}`, order.slice(keep).reduce((s, r) => s + r[1], 0)]);
   let z = 0, zmax = 3;
   const cum = rows.map(([, v]) => (z += v));
   for (const c of cum) zmax = Math.max(zmax, Math.abs(c));

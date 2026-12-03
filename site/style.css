@@ -38,16 +38,21 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: rg
   flex-wrap: wrap; margin: 16px 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
 }
 
-.mode-tabs {
+.mode-tabs, .langs {
   display: inline-flex; background: var(--card); border: 1px solid var(--line);
   border-radius: 4px; padding: 3px; gap: 2px;
 }
-.mode-tabs button {
+.mode-tabs button, .langs button {
   border: 0; background: transparent; color: var(--muted); font-weight: 600;
   padding: 6px 13px; border-radius: 3px; font-size: 13px;
 }
-.mode-tabs button:hover { color: var(--ink); }
-.mode-tabs button.on { background: var(--ink); color: #fff; }
+.mode-tabs button:hover, .langs button:hover { color: var(--ink); }
+.mode-tabs button.on, .langs button.on { background: var(--ink); color: #fff; }
+.langs { margin-left: auto; align-self: center; }
+.langs button { padding: 3px 9px; font-size: 12px; }
+
+/* Every static text comes twice, lang="en" and lang="es" (app.js sets <html lang>): show one. */
+html[lang="en"] body [lang="es"], html[lang="es"] body [lang="en"] { display: none !important; }
 
 .match-pills {
   display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center;
@@ -101,7 +106,7 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: rg
 #clock { font: 700 24px/1.1 var(--mono); letter-spacing: -0.03em; }
 #half { font-size: 11px; }
 
-.now { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 6px 6px; margin: 0; align-items: center; }
+.now { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 6px; margin: 0; align-items: center; }
 .now dt { color: var(--muted); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; }
 .now dd { margin: 0; min-width: 0; }
 .chip {
@@ -148,7 +153,7 @@ body.mode-tracking #video { display: none !important; }
 body.mode-tracking .panel { padding: 16px 18px; gap: 12px; }
 body.mode-tracking #clock { font-size: 32px; }
 body.mode-tracking #half { font-size: 13px; }
-body.mode-tracking .now { grid-template-columns: 48px minmax(0, 1fr); gap: 7px 8px; }
+body.mode-tracking .now { gap: 7px 10px; }
 body.mode-tracking .now dt { font-size: 12px; }
 body.mode-tracking .chip { font-size: 12.5px; padding: 3px 10px; }
 
@@ -261,7 +266,7 @@ kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-
 .nn-panel { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
 .nn-panel .wf-pick { margin: 0 0 6px; }
 .nn-panel #nn-pitch { margin-top: 0; }
-.nn-panel .waterfall li { grid-template-columns: 178px minmax(0, 1fr) 100px; gap: 8px; font-size: 12.5px; }
+.nn-panel .waterfall li { grid-template-columns: 200px minmax(0, 1fr) 100px; gap: 8px; font-size: 12.5px; }
 @media (max-width: 760px) {
 .whatif { grid-template-columns: minmax(0, 1fr); }
 .whatif button { justify-self: start; }
@@ -278,7 +283,7 @@ kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-
 .tech-sec .timing.situ li { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 40px; }
 .per-match td:nth-child(2), .per-match td:nth-child(3) { font-family: var(--mono); }
 .wf-pick { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
-.wf-pick span { font-family: var(--mono); font-size: 12px; }
+.wf-pick #wf-clock { font-family: var(--mono); font-size: 12px; }
 .waterfall { max-width: 760px; }
 .waterfall ol { list-style: none; padding: 0; margin: 0; }
 .waterfall li { display: grid; grid-template-columns: 230px minmax(0, 1fr) 110px; align-items: center; gap: 10px; font-size: 13px; padding: 3px 0; }

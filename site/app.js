@@ -2,6 +2,12 @@
 // Possession player: data from scripts/export_site.py (open Sportec DFL data).
 
 const PARAMS = new URLSearchParams(location.search);
+// Language: ?lang=en|es, else the page's own <html lang> (English on the public site). Static text is
+// in the HTML twice (lang="en" / lang="es", style.css shows one); text written by script goes through tr().
+const LANG_DEFAULT = document.documentElement.lang;
+let LANG = ["en", "es"].includes(PARAMS.get("lang")) ? PARAMS.get("lang") : LANG_DEFAULT;
+const tr = (en, es) => (LANG === "es" ? es : en);
+const TITLE_EN = document.title;
 // Data files change on every export: revalidate them (cheap 304s) so a cached old JSON never meets new code.
 const NO_CACHE = { cache: "no-cache" };
 const H = 0, A = 1, D = 2, MISSING = -32768;
@@ -53,6 +59,7 @@ function updateUrl() {
   const u = new URL(location.href);
   u.searchParams.set("mode", MODE);
   if (MODE !== "tech") u.searchParams.set("match", MATCH);
+  if (LANG === LANG_DEFAULT) u.searchParams.delete("lang"); else u.searchParams.set("lang", LANG);
   u.searchParams.delete("view");   // ?view=seen is read once on load, never written: no link or history entry opens the noisy view by accident
   history.replaceState(null, "", u);
 }
@@ -111,8 +118,8 @@ async function loadMatch(id) {
     const a = labels.truth[i], b = labels.model[i];
     if (a <= D && b <= D) { both++; same += a === b; }
   }
-  $("#score-line").innerHTML = `This match: the model agrees <b>${Math.round((100 * same) / both)}%</b> of the time`
-    + ` (possession spellF1 ${M.score.spell_f1.toFixed(2)}).`;
+  M.agree = same / both;
+  scoreLine();
   const home = laneColor(M.home);
   colors = {
     [H]: home, [A]: awayColor(home), [D]: getComputedStyle(document.body).getPropertyValue("--dead").trim(),
@@ -146,13 +153,52 @@ async function setView(next, redraw = true) {
   pos = view === "seen" ? seen : clean;
   row = (view === "seen" ? M.seen.slots : M.players.length) * 2 + 3;
   document.querySelectorAll(".views button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
-  const s = M.seen;
   $("#seen-note").hidden = view !== "seen";
-  $("#seen-note").textContent = `The model's input for this match: the ball is missing in ${Math.round(100 * s.ball_missing)}% of frames `
-    + `and has no height, ${Math.round(100 * s.player_missing)}% of player positions are dropped, positions carry `
-    + `${s.noise_player_m} m of noise, and "?" discs are duplicate tracks. Trained and predicted on data like this, `
-    + `to resemble automatic tracking.`;
+  seenNote();
   if (redraw) { updateUrl(); legend(); layoutTimelines(); draw(); }
+}
+
+function scoreLine() {
+  const pct = `<b>${Math.round(100 * M.agree)}%</b>`, f1 = M.score.spell_f1.toFixed(2);
+  $("#score-line").innerHTML = tr(`This match: the model agrees ${pct} of the time (possession spellF1 ${f1}).`,
+    `En este partido el modelo coincide el ${pct} del tiempo (spellF1 de posesión ${f1}).`);
+}
+
+function seenNote() {
+  const s = M.seen, ball = Math.round(100 * s.ball_missing), pl = Math.round(100 * s.player_missing);
+  $("#seen-note").textContent = tr(`The model's input for this match: the ball is missing in ${ball}% of frames `
+    + `and has no height, ${pl}% of player positions are dropped, positions carry `
+    + `${s.noise_player_m} m of noise, and "?" discs are duplicate tracks. Trained and predicted on data like this, `
+    + `to resemble automatic tracking.`,
+  `Lo que recibe el modelo en este partido: el balón falta en el ${ball}% de los fotogramas y no tiene altura, `
+    + `se descarta el ${pl}% de las posiciones de los jugadores, las posiciones llevan ${s.noise_player_m} m de ruido `
+    + `y los discos "?" son detecciones duplicadas. Se entrenó y se predijo con datos así, para parecerse al tracking automático.`);
+}
+
+// Static text: the CSS shows the lang="…" copies; attributes swap from data-es-*, keeping the English in data-en-*.
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.title = tr(TITLE_EN, $("title").dataset.es);
+  for (const a of ["title", "aria-label", "alt"]) {
+    document.querySelectorAll(`[data-es-${a}]`).forEach((el) => {
+      if (!el.hasAttribute(`data-en-${a}`)) el.setAttribute(`data-en-${a}`, el.getAttribute(a));
+      el.setAttribute(a, el.getAttribute(`data-${LANG}-${a}`));
+    });
+  }
+  document.querySelectorAll(".langs button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.lang === LANG);
+    b.setAttribute("aria-pressed", String(b.dataset.lang === LANG));
+  });
+  $("#play").setAttribute("aria-label", playLabel());
+}
+
+function setLang(next) {
+  if (next === LANG) return;
+  LANG = next;
+  applyLang();
+  updateUrl();
+  if (M) { scoreLine(); seenNote(); header(); layoutTimelines(); draw(); }   // the last two skip the tech view
+  if (MODE === "tech" && typeof drawInsights === "function") drawInsights();
 }
 
 async function setMode(next) {
@@ -326,7 +372,7 @@ function drawPitch() {
   shown = [];
   const slots = (row - 3) / 2, n = M.players.length;
   for (let j = 0; j < slots; j++) {
-    const p = j < n ? M.players[j] : { team: (j - n) % 2, number: "?", name: "duplicate track" };
+    const p = j < n ? M.players[j] : { team: (j - n) % 2, number: "?", name: tr("duplicate track", "detección duplicada") };
     const xy = at(t, j);
     if (!xy) continue;
     const team = p.team === 0 ? M.home : M.away;
@@ -364,9 +410,9 @@ const overEl = $("#overview"), detailEl = $("#detail");
 let O, Dt, overBg;
 
 function activeLanes() {
-  const base = [["Truth", "truth", 16], ["Model", "model", 16], ["Disagree", "miss", 10]];
+  const base = [[tr("Truth", "Real"), "truth", 16], [tr("Model", "Modelo"), "model", 16], [tr("Disagree", "Difieren"), "miss", 10]];
   if (MODE === "video") base.push(["Video", "video", 10]);
-  if (view === "seen") base.push(["Ball lost", "lost", 10]);
+  if (view === "seen") base.push([tr("Ball lost", "Sin balón"), "lost", 10]);
   return base;
 }
 
@@ -513,12 +559,12 @@ function drawDetail() {
   ctx.translate(0, LINK);
   drawTicks(ctx, w, 0, t0, t1, (w - GUTTER) / (DETAIL_S / 10) < 46 ? 30 : 10, xOf(w, t0, t1, t));  // phones: fewer labels
   let y = drawStrips(ctx, w, t0, t1, 18) + 6;
-  label(ctx, "Ball in play?", y + 14);
-  label(ctx, "model's estimate", y + 28, true);
+  label(ctx, tr("Ball in play?", "¿Balón en juego?"), y + 14);
+  label(ctx, tr("model's estimate", "según el modelo"), y + 28, true);
   drawProb(ctx, w, t0, t1, y, 40, M.q);
   y += 48;
-  label(ctx, "Who has it?", y + 24);
-  label(ctx, "model's estimate", y + 38, true);
+  label(ctx, tr("Who has it?", "¿Quién lo tiene?"), y + 24);
+  label(ctx, tr("model's estimate", "según el modelo"), y + 38, true);
   drawProb(ctx, w, t0, t1, y, 60, M.r, 127.5);
   playhead(ctx, w, h - LINK, xOf(w, t0, t1, t));
   ctx.restore();
@@ -526,7 +572,7 @@ function drawDetail() {
 
 // ---------- panel ----------
 function teamName(c) {
-  return c === H ? M.home.name : c === A ? M.away.name : c === D ? "Dead ball" : "–";
+  return c === H ? M.home.name : c === A ? M.away.name : c === D ? tr("Dead ball", "Juego detenido") : "–";
 }
 
 function setChip(el, c) {
@@ -540,13 +586,13 @@ function drawPanel() {
   const f = Math.floor(t);
   const c = clockOf(f);
   $("#clock").textContent = c.text;
-  $("#half").textContent = c.second ? "2nd half" : "1st half";
+  $("#half").textContent = c.second ? tr("2nd half", "2.º tiempo") : tr("1st half", "1.er tiempo");
   const a = labels.truth[f], b = labels.model[f];
   setChip($("#now-truth"), a);
   setChip($("#now-model"), b);
   const el = $("#agree");
   el.className = "status" + (a !== b ? " miss" : "");
-  el.textContent = a === b ? "● Agree" : "▲ Disagree";
+  el.textContent = a === b ? tr("● Agree", "● Coinciden") : tr("▲ Disagree", "▲ Difieren");
 }
 
 function draw() {
@@ -568,11 +614,13 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
+const playLabel = () => (playing ? tr("Pause", "Pausa") : tr("Play", "Reproducir"));
+
 function setPlaying(on) {
   playing = on;
   last = null;
   $("#play").textContent = on ? "❚❚" : "▶";
-  $("#play").setAttribute("aria-label", on ? "Pause" : "Play");
+  $("#play").setAttribute("aria-label", playLabel());
   if (on) {
     if (typeof pauseVideo === "function") pauseVideo();
     requestAnimationFrame(tick);
@@ -596,7 +644,7 @@ function scrub(canvas, rangeOf) {
     const [t0, t1] = rangeOf();
     const f = Math.floor(t0 + ((x - GUTTER) / (rect.width - GUTTER)) * (t1 - t0));
     const a = labels.truth[f], b = labels.model[f];
-    tip.textContent = `${clockOf(f).text} · Truth: ${teamName(a)} · Model: ${teamName(b)}`
+    tip.textContent = `${clockOf(f).text} · ${tr("Truth", "Real")}: ${teamName(a)} · ${tr("Model", "Modelo")}: ${teamName(b)}`
       + (a !== b && a <= D && b <= D ? " ▲" : "");
     tip.style.left = canvas.offsetLeft + x + "px";
     tip.style.top = canvas.offsetTop + e.clientY - rect.top + "px";
@@ -628,6 +676,7 @@ function bind() {
     };
   });
   document.querySelectorAll(".views button").forEach((b) => { b.onclick = () => setView(b.dataset.view); });
+  document.querySelectorAll(".langs button").forEach((b) => { b.onclick = () => setLang(b.dataset.lang); });
   $("#next-miss").onclick = () => jumpMiss(1);
   $("#prev-miss").onclick = () => jumpMiss(-1);
   scrub(overEl, () => [0, M.frames]);
@@ -667,8 +716,8 @@ function bind() {
 function header() {
   const [hg, ag] = M.result.split(":");
   $("#title").textContent = `${M.home.name} ${hg}–${ag} ${M.away.name}`;
-  const date = new Date(M.date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  $("#subtitle").textContent = `${M.competition} ${M.season} · Matchday ${M.matchday} · ${date}`;
+  const date = new Date(M.date + "T12:00:00Z").toLocaleDateString(tr("en-GB", "es-ES"), { day: "numeric", month: "short", year: "numeric" });
+  $("#subtitle").textContent = `${M.competition} ${M.season} · ${tr("Matchday", "Jornada")} ${M.matchday} · ${date}`;
   legend();
 }
 
@@ -678,15 +727,16 @@ function legend() {
   const disc = (team) => `<i class="disc" style="background:${team.shirt};border-color:${team.number}"></i>`;
   const bar = (c) => `<i class="bar" style="background:${c}"></i>`;
   $("#pitch-key").innerHTML = [[disc(M.home), M.home.name], [disc(M.away), M.away.name],
-    [`<i class="disc ball"></i>`, "Ball (drawn bigger when in the air)"]]
-    .concat(view === "seen" ? [[`<i class="disc dup">?</i>`, "Duplicate track"]] : [])
+    [`<i class="disc ball"></i>`, tr("Ball (drawn bigger when in the air)", "Balón (más grande cuando va por el aire)")]]
+    .concat(view === "seen" ? [[`<i class="disc dup">?</i>`, tr("Duplicate track", "Detección duplicada")]] : [])
     .map(([i, n]) => `<span>${i}${n}</span>`).join("");
-  const lanes = [[colors[H], M.home.name], [colors[A], M.away.name], [colors[D], "Dead ball"], [MISS, "Disagree"]];
-  if (MODE === "video") lanes.push([VIDEO, "In the video"]);
-  if (view === "seen") lanes.push([LOST, "Ball lost (what the model sees)"]);
+  const lanes = [[colors[H], M.home.name], [colors[A], M.away.name], [colors[D], tr("Dead ball", "Juego detenido")], [MISS, tr("Disagree", "Difieren")]];
+  if (MODE === "video") lanes.push([VIDEO, tr("In the video", "En el video")]);
+  if (view === "seen") lanes.push([LOST, tr("Ball lost (what the model sees)", "Sin balón (lo que ve el modelo)")]);
   $("#lane-key").innerHTML = lanes.map(([c, n]) => `<span>${bar(c)}${n}</span>`).join("");
 }
 
+applyLang();
 loadIndex().then(async () => {
   bind();
   if (typeof initVideo === "function") await initVideo();
@@ -701,6 +751,6 @@ loadIndex().then(async () => {
   if (MODE === "tech" && typeof drawInsights === "function") drawInsights();
   await loadMatch(MATCH);
 }).catch((err) => {
-  $("#title").textContent = "Could not load the match data";
+  $("#title").textContent = tr("Could not load the match data", "No se pudieron cargar los datos del partido");
   console.error(err);
 });

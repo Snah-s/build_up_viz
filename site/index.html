@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Build Up Viz — Possession player</title>
+<title data-es="Build Up Viz — Reproductor de posesión">Build Up Viz — Possession player</title>
 <meta name="description" content="Who has the ball? A frame-by-frame possession model replayed against the truth on open Bundesliga tracking data.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Build Up Viz">
@@ -21,72 +21,83 @@
 <body class="mode-video">
 <header class="top">
   <div class="brand">Build Up <span>Viz</span></div>
-  <p class="tag">Who has the ball? A possession model, replayed frame by frame.</p>
+  <p class="tag"><span lang="en">Who has the ball? A possession model, replayed frame by frame.</span><span
+    lang="es">¿Quién tiene el balón? Un modelo de posesión, reproducido fotograma a fotograma.</span></p>
+  <div class="langs" role="group" aria-label="Language · Idioma">
+    <button type="button" data-lang="en">EN</button><button type="button" data-lang="es">ES</button>
+  </div>
 </header>
 
 <main>
-  <nav class="toolbar" aria-label="Mode and match selection">
-    <div class="mode-tabs" role="tablist" aria-label="View mode">
-      <button type="button" role="tab" id="tab-video" data-mode="video" aria-selected="true" class="on">Video mode</button>
-      <button type="button" role="tab" id="tab-tracking" data-mode="tracking" aria-selected="false">Only tracking</button>
-      <button type="button" role="tab" id="tab-tech" data-mode="tech" aria-selected="false">How it works</button>
+  <nav class="toolbar" aria-label="Mode and match selection" data-es-aria-label="Selección de modo y partido">
+    <div class="mode-tabs" role="tablist" aria-label="View mode" data-es-aria-label="Modo de vista">
+      <button type="button" role="tab" id="tab-video" data-mode="video" aria-selected="true" class="on"><span lang="en">Video mode</span><span lang="es">Modo video</span></button>
+      <button type="button" role="tab" id="tab-tracking" data-mode="tracking" aria-selected="false"><span lang="en">Only tracking</span><span lang="es">Solo tracking</span></button>
+      <button type="button" role="tab" id="tab-tech" data-mode="tech" aria-selected="false"><span lang="en">How it works</span><span lang="es">Cómo funciona</span></button>
     </div>
-    <div id="match-pills" class="match-pills" role="group" aria-label="Matches"></div>
+    <div id="match-pills" class="match-pills" role="group" aria-label="Matches" data-es-aria-label="Partidos"></div>
   </nav>
 
   <div id="player-view">
-    <section class="match" aria-label="Match">
-      <h1 id="title">Loading…</h1>
+    <section class="match" aria-label="Match" data-es-aria-label="Partido">
+      <h1 id="title"><span lang="en">Loading…</span><span lang="es">Cargando…</span></h1>
       <p id="subtitle" class="muted"></p>
     </section>
 
     <section class="stage">
       <div class="pitch-wrap">
-        <canvas id="pitch" aria-label="Animated pitch with player and ball positions"></canvas>
+        <canvas id="pitch" aria-label="Animated pitch with player and ball positions" data-es-aria-label="Campo animado con las posiciones de los jugadores y el balón"></canvas>
         <div id="tip" class="tip" hidden></div>
         <p id="pitch-key" class="key"></p>
       </div>
 
       <aside class="panel">
         <div class="clock"><span id="clock">00:00</span> <span id="half" class="muted"></span>
-          <span class="info" tabindex="0" aria-label="What am I looking at?">?<span class="info-tip" role="tooltip"><b>Truth</b>: who had the ball, from DFL's official match data. <b>Model</b>: our prediction, made only from noisy tracking.<span id="score-line"></span></span></span></div>
+          <span class="info" tabindex="0" aria-label="What am I looking at?" data-es-aria-label="¿Qué estoy viendo?">?<span class="info-tip" role="tooltip"><span lang="en"><b>Truth</b>: who had the ball, from DFL's official match data. <b>Model</b>: our prediction, made only from noisy tracking.</span><span lang="es"><b>Real</b>: quién tenía el balón, según los datos oficiales del partido de la DFL. <b>Modelo</b>: nuestra predicción, hecha solo a partir de tracking con ruido.</span><span id="score-line"></span></span></span></div>
 
         <dl class="now">
-          <dt>Truth</dt><dd><span id="now-truth" class="chip">–</span></dd>
-          <dt>Model</dt><dd><span id="now-model" class="chip">–</span></dd>
-          <dt>Status</dt><dd><span id="agree" class="status"></span></dd>
+          <dt><span lang="en">Truth</span><span lang="es">Real</span></dt><dd><span id="now-truth" class="chip">–</span></dd>
+          <dt><span lang="en">Model</span><span lang="es">Modelo</span></dt><dd><span id="now-model" class="chip">–</span></dd>
+          <dt><span lang="en">Status</span><span lang="es">Estado</span></dt><dd><span id="agree" class="status"></span></dd>
         </dl>
       </aside>
 
       <div id="video" class="video" hidden>
         <div id="yt"></div>
         <p class="video-note"><span id="video-note"></span>
-          <button id="video-watch" hidden>▶ Watch this moment</button></p>
+          <button id="video-watch" hidden><span lang="en">▶ Watch this moment</span><span lang="es">▶ Ver este momento</span></button></p>
       </div>
     </section>
 
-    <section class="controls" aria-label="Playback">
+    <section class="controls" aria-label="Playback" data-es-aria-label="Reproducción">
       <button id="play" class="play" aria-label="Play">▶</button>
-      <div class="speeds" role="group" aria-label="Speed">
+      <div class="speeds" role="group" aria-label="Speed" data-es-aria-label="Velocidad">
         <button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button
           data-speed="4">4×</button><button data-speed="8">8×</button><button data-speed="16">16×</button>
       </div>
       <div class="jumps">
-        <button id="prev-miss" title="Previous moment where the model and the truth disagree">◀ Prev. error</button>
-        <button id="next-miss" title="Next moment where the model and the truth disagree (≥ 1 s)">Next error ▶</button>
+        <button id="prev-miss" title="Previous moment where the model and the truth disagree"
+          data-es-title="Momento anterior en que el modelo y la realidad difieren"><span lang="en">◀ Prev. error</span><span lang="es">◀ Error anterior</span></button>
+        <button id="next-miss" title="Next moment where the model and the truth disagree (≥ 1 s)"
+          data-es-title="Siguiente momento en que el modelo y la realidad difieren (≥ 1 s)"><span lang="en">Next error ▶</span><span lang="es">Error siguiente ▶</span></button>
       </div>
-      <div class="views" role="group" aria-label="Tracking shown">
-        <button data-view="clean" class="on" title="Sportec Open DFL tracking as published">Real tracking</button><button
-          data-view="seen" title="The degraded copy the model's predictions were made on">What the model sees</button>
+      <div class="views" role="group" aria-label="Tracking shown" data-es-aria-label="Tracking mostrado">
+        <button data-view="clean" class="on" title="Sportec Open DFL tracking as published"
+          data-es-title="El tracking de Sportec Open DFL tal como se publicó"><span lang="en">Real tracking</span><span lang="es">Tracking real</span></button><button
+          data-view="seen" title="The degraded copy the model's predictions were made on"
+          data-es-title="La copia degradada sobre la que el modelo hizo sus predicciones"><span lang="en">What the model sees</span><span lang="es">Lo que ve el modelo</span></button>
       </div>
-      <p class="keys muted">Space play · ← → 5 s · Shift 30 s · click the timelines to seek</p>
+      <p class="keys muted"><span lang="en">Space play · ← → 5 s · Shift 30 s · click the timelines to seek</span><span
+        lang="es">Espacio reproduce · ← → 5 s · Shift 30 s · clic en las líneas de tiempo para saltar</span></p>
     </section>
 
     <p id="seen-note" class="seen-note" hidden></p>
     <section class="timelines">
       <p id="lane-key" class="key"></p>
-      <canvas id="overview" aria-label="Whole-match possession: truth, model and disagreements"></canvas>
-      <canvas id="detail" aria-label="Ninety seconds around the playhead, with the model's probabilities"></canvas>
+      <canvas id="overview" aria-label="Whole-match possession: truth, model and disagreements"
+        data-es-aria-label="Posesión en todo el partido: realidad, modelo y diferencias"></canvas>
+      <canvas id="detail" aria-label="Ninety seconds around the playhead, with the model's probabilities"
+        data-es-aria-label="Noventa segundos alrededor del cursor, con las probabilidades del modelo"></canvas>
       <div id="ttip" class="tip" hidden></div>
     </section>
 
@@ -120,179 +131,267 @@
 
   <article id="tech-view" class="tech" hidden>
     <header class="tech-head">
-      <p class="eyebrow">Technical overview · More than a Hack 2027 (Phase 1: Ball Possession)</p>
-      <h1>Ball possession from automatic tracking</h1>
-      <p class="lead">We label every 25 Hz frame as home possession (<code>H</code>), away possession
+      <p class="eyebrow"><span lang="en">Technical overview · More than a Hack 2027 (Phase 1: Ball Possession)</span><span
+        lang="es">Resumen técnico · More than a Hack 2027 (Fase 1: posesión del balón)</span></p>
+      <h1><span lang="en">Ball possession from automatic tracking</span><span lang="es">Posesión del balón a partir de tracking automático</span></h1>
+      <p class="lead" lang="en">We label every 25 Hz frame as home possession (<code>H</code>), away possession
         (<code>A</code>), dead ball (<code>D</code>) or no answer (<code>X</code>). Two gradient-boosted
         heads estimate whether the ball is alive and which team owns it, a Transformer + Bi-LSTM owner head
         strengthens the second, and a four-state hidden semi-Markov model decodes whole possessions.
         Everything trained or tuned uses only the seven open Sportec DFL matches, degraded to resemble
         automatic tracking; on the challenge game the model is only run.</p>
+      <p class="lead" lang="es">Etiquetamos cada fotograma a 25 Hz como posesión local (<code>H</code>), posesión
+        visitante (<code>A</code>), juego detenido (<code>D</code>) o sin respuesta (<code>X</code>). Dos cabezas de
+        gradient boosting estiman si el balón está vivo y qué equipo lo tiene, una cabeza neuronal de dueño
+        (Transformer + Bi-LSTM) refuerza la segunda, y un modelo semi-Markov oculto de cuatro estados decodifica
+        posesiones completas. Todo lo que se entrena o ajusta usa solo los siete partidos abiertos de Sportec DFL,
+        degradados para parecerse al tracking automático; en el partido del reto el modelo solo se ejecuta.</p>
       <div class="kpi-grid">
-        <div class="kpi"><b>0.665</b><span>DFL bench spellF1 <small>(vs 0.182 baseline)</small></span></div>
-        <div class="kpi"><b>0.890</b><span>DFL bench macroF1 <small>(vs 0.484 baseline)</small></span></div>
-        <div class="kpi"><b>0.752</b><span>Public 5-min spellF1 <small>(bootstrap 0.56–0.91)</small></span></div>
-        <div class="kpi"><b>71</b><span>Team-symmetric features <small>(37 sym + 34 antisym)</small></span></div>
+        <div class="kpi"><b>0.665</b><span lang="en">DFL bench spellF1 <small>(vs 0.182 baseline)</small></span><span lang="es">spellF1 en el banco DFL <small>(baseline: 0.182)</small></span></div>
+        <div class="kpi"><b>0.890</b><span lang="en">DFL bench macroF1 <small>(vs 0.484 baseline)</small></span><span lang="es">macroF1 en el banco DFL <small>(baseline: 0.484)</small></span></div>
+        <div class="kpi"><b>0.752</b><span lang="en">Public 5-min spellF1 <small>(bootstrap 0.56–0.91)</small></span><span lang="es">spellF1 en los 5 min públicos <small>(bootstrap 0.56–0.91)</small></span></div>
+        <div class="kpi"><b>71</b><span lang="en">Team-symmetric features <small>(37 sym + 34 antisym)</small></span><span lang="es">Variables simétricas entre equipos <small>(37 sim. + 34 antisim.)</small></span></div>
       </div>
     </header>
 
     <section class="tech-sec">
-      <h2>1. Diagnosis &amp; design principles</h2>
-      <p><strong>spellF1</strong> treats each possession — a maximal contiguous run of <code>H</code> or
+      <h2><span lang="en">1. Diagnosis &amp; design principles</span><span lang="es">1. Diagnóstico y principios de diseño</span></h2>
+      <p lang="en"><strong>spellF1</strong> treats each possession — a maximal contiguous run of <code>H</code> or
         <code>A</code> — as one object matched by temporal IoU. A single flicker inside a possession splits it
         into three objects, and <code>X</code> is replaced by the previous label before scoring. The
         organisers' baseline predicts <strong>131 possessions</strong> on the public window where there are
         only <strong>17</strong>, and marks <code>D</code> whenever the ball is missing (41% of graded frames,
         mostly in live play). The largest gain therefore comes from modelling possession as a coherent sequence:</p>
+      <p lang="es"><strong>spellF1</strong> trata cada posesión (una racha contigua máxima de <code>H</code> o
+        <code>A</code>) como un objeto, emparejado por IoU temporal. Un solo parpadeo dentro de una posesión la parte
+        en tres objetos, y <code>X</code> se sustituye por la etiqueta anterior antes de puntuar. El baseline de los
+        organizadores predice <strong>131 posesiones</strong> en la ventana pública, donde solo hay
+        <strong>17</strong>, y marca <code>D</code> siempre que falta el balón (41% de los fotogramas evaluados, casi
+        siempre en juego vivo). Por eso la mayor ganancia viene de modelar la posesión como una secuencia coherente:</p>
       <ol class="principles">
-        <li><strong>Factor the decision:</strong> separate <em>is the ball alive?</em> from <em>which team owns it?</em> and join both in one sequence decoder with minimum durations.</li>
-        <li><strong>Treat missing ball as signal:</strong> tracking loses the ball in aerial balls, crowds and stoppages, so missingness is informative, not random.</li>
-        <li><strong>Zero leakage:</strong> train and tune exclusively on degraded external DFL matches; only run inference on the challenge match.</li>
-        <li><strong>Exact team symmetry:</strong> swapping home and away swaps the predictions by construction, eliminating home bias.</li>
+        <li lang="en"><strong>Factor the decision:</strong> separate <em>is the ball alive?</em> from <em>which team owns it?</em> and join both in one sequence decoder with minimum durations.</li>
+        <li lang="es"><strong>Separar la decisión:</strong> distinguir <em>¿está vivo el balón?</em> de <em>¿qué equipo lo tiene?</em> y unir ambas en un solo decodificador de secuencias con duraciones mínimas.</li>
+        <li lang="en"><strong>Treat missing ball as signal:</strong> tracking loses the ball in aerial balls, crowds and stoppages, so missingness is informative, not random.</li>
+        <li lang="es"><strong>Tratar el balón ausente como señal:</strong> el tracking pierde el balón en balones aéreos, aglomeraciones y paradas, así que su ausencia es informativa, no aleatoria.</li>
+        <li lang="en"><strong>Zero leakage:</strong> train and tune exclusively on degraded external DFL matches; only run inference on the challenge match.</li>
+        <li lang="es"><strong>Cero fuga de datos:</strong> entrenar y ajustar solo con partidos externos de la DFL degradados; en el partido del reto, solo inferencia.</li>
+        <li lang="en"><strong>Exact team symmetry:</strong> swapping home and away swaps the predictions by construction, eliminating home bias.</li>
+        <li lang="es"><strong>Simetría exacta entre equipos:</strong> intercambiar local y visitante intercambia las predicciones por construcción, lo que elimina el sesgo hacia el local.</li>
       </ol>
       <figure class="tech-fig">
-        <img src="figures/pipeline.svg" alt="End-to-end pipeline trained on the DFL bench and run on the challenge match">
-        <figcaption><strong>Pipeline.</strong> Everything is trained and tuned on the degraded DFL bench (top);
+        <img src="figures/pipeline.svg" alt="End-to-end pipeline trained on the DFL bench and run on the challenge match"
+          data-es-alt="Pipeline completo, entrenado en el banco DFL y ejecutado en el partido del reto">
+        <figcaption lang="en"><strong>Pipeline.</strong> Everything is trained and tuned on the degraded DFL bench (top);
           on the challenge match it is only run (bottom). The video branch (purple) fills only frames where
           tracking has no ball.</figcaption>
+        <figcaption lang="es"><strong>Pipeline.</strong> Todo se entrena y ajusta en el banco DFL degradado (arriba); en
+          el partido del reto solo se ejecuta (abajo). La rama de video (morado) solo rellena los fotogramas donde el
+          tracking no tiene balón.</figcaption>
       </figure>
     </section>
 
     <section class="tech-sec">
-      <h2>2. Per-frame features (71) &amp; gradient-boosted heads</h2>
-      <p>Features depend only on team membership — never track IDs — so the exact same code runs on the bench
+      <h2><span lang="en">2. Per-frame features (71) &amp; gradient-boosted heads</span><span lang="es">2. Variables por fotograma (71) y cabezas de gradient boosting</span></h2>
+      <p lang="en">Features depend only on team membership — never track IDs — so the exact same code runs on the bench
         and the challenge game, with centred multi-scale windows (0.5–10 s) that ignore missing values.</p>
+      <p lang="es">Las variables dependen solo del equipo de cada jugador, nunca de los IDs de track, así que el mismo
+        código corre en el banco y en el partido del reto, con ventanas centradas multiescala (0.5–10 s) que ignoran
+        los valores faltantes.</p>
       <div class="two-col">
         <div class="card">
-          <h3>37 Symmetric features</h3>
-          <p class="muted">Invariant when teams are swapped.</p>
+          <h3><span lang="en">37 Symmetric features</span><span lang="es">37 variables simétricas</span></h3>
+          <p class="muted"><span lang="en">Invariant when teams are swapped.</span><span lang="es">No cambian al intercambiar los equipos.</span></p>
           <ul>
-            <li>Ball visibility, time since last seen &amp; time until next seen, ball speed, distance outside the pitch of last/next seen ball.</li>
-            <li>Nearest-player distance, players within 10 m, duel indicators, collective player speed (dead-ball cue).</li>
-            <li>Touch detection (ball velocity jump &gt; 4 m/s within 2 m of a player) and restart geometry: throw-in, corner, goal kick, kick-off.</li>
+            <li lang="en">Ball visibility, time since last seen &amp; time until next seen, ball speed, distance outside the pitch of last/next seen ball.</li>
+            <li lang="es">Visibilidad del balón, tiempo desde la última vez que se vio y hasta la próxima, velocidad del balón, distancia fuera del campo del último y del próximo balón visto.</li>
+            <li lang="en">Nearest-player distance, players within 10 m, duel indicators, collective player speed (dead-ball cue).</li>
+            <li lang="es">Distancia al jugador más cercano, jugadores a menos de 10 m, indicadores de duelo, velocidad colectiva de los jugadores (indicio de juego detenido).</li>
+            <li lang="en">Touch detection (ball velocity jump &gt; 4 m/s within 2 m of a player) and restart geometry: throw-in, corner, goal kick, kick-off.</li>
+            <li lang="es">Detección de toques (salto de velocidad del balón &gt; 4 m/s a menos de 2 m de un jugador) y geometría de las reanudaciones: saque de banda, córner, saque de meta, saque inicial.</li>
           </ul>
         </div>
         <div class="card">
-          <h3>34 Antisymmetric features</h3>
-          <p class="muted">Flip sign when teams are swapped.</p>
+          <h3><span lang="en">34 Antisymmetric features</span><span lang="es">34 variables antisimétricas</span></h3>
+          <p class="muted"><span lang="en">Flip sign when teams are swapped.</span><span lang="es">Cambian de signo al intercambiar los equipos.</span></p>
           <ul>
-            <li>Nearest home minus nearest away distance to the ball and to its last/next seen positions.</li>
-            <li>Territory, team speed, team of last/next touch, and set-piece team cues.</li>
-            <li>5 s past-versus-future contrasts to pinpoint possession switches, plus Fernandez–Bornn pitch control <code>2σ(I_home − I_away) − 1</code>.</li>
+            <li lang="en">Nearest home minus nearest away distance to the ball and to its last/next seen positions.</li>
+            <li lang="es">Distancia del local más cercano menos la del visitante más cercano, al balón y a sus últimas y próximas posiciones vistas.</li>
+            <li lang="en">Territory, team speed, team of last/next touch, and set-piece team cues.</li>
+            <li lang="es">Territorio, velocidad de cada equipo, equipo del último y del próximo toque, e indicios del equipo que ejecuta las jugadas a balón parado.</li>
+            <li lang="en">5 s past-versus-future contrasts to pinpoint possession switches, plus Fernandez–Bornn pitch control <code>2σ(I_home − I_away) − 1</code>.</li>
+            <li lang="es">Contrastes de 5 s entre pasado y futuro para ubicar los cambios de posesión, más el control del campo de Fernández–Bornn <code>2σ(I_home − I_away) − 1</code>.</li>
           </ul>
         </div>
       </div>
-      <p>Two <code>HistGradientBoostingClassifier</code> heads (200 iterations, 31 leaves, L2 = 1) are trained
+      <p lang="en">Two <code>HistGradientBoostingClassifier</code> heads (200 iterations, 31 leaves, L2 = 1) are trained
         every 5th frame on the degraded bench: <code>q = P(alive)</code> uses the symmetric block plus absolute
         antisymmetric features; <code>r = P(home | alive)</code> sees every live frame twice (normal with label
         <code>y</code>, and negated antisymmetric block with <code>1 − y</code>).</p>
+      <p lang="es">Dos cabezas <code>HistGradientBoostingClassifier</code> (200 iteraciones, 31 hojas, L2 = 1) se
+        entrenan con uno de cada 5 fotogramas del banco degradado: <code>q = P(vivo)</code> usa el bloque simétrico más
+        los valores absolutos de las antisimétricas; <code>r = P(local | vivo)</code> ve cada fotograma vivo dos veces
+        (normal con la etiqueta <code>y</code>, y con el bloque antisimétrico negado y <code>1 − y</code>).</p>
     </section>
 
     <section class="tech-sec">
-      <h2>3. Neural owner head (Transformer + Bi-LSTM)</h2>
-      <p>At 5 fps, a ball token (6 features, including visibility and recency) and up to 14 player tokens per
+      <h2><span lang="en">3. Neural owner head (Transformer + Bi-LSTM)</span><span lang="es">3. Cabeza neuronal de dueño (Transformer + Bi-LSTM)</span></h2>
+      <p lang="en">At 5 fps, a ball token (6 features, including visibility and recency) and up to 14 player tokens per
         team (7 features, nearest to the ball first) are embedded by an MLP (<code>d = 64</code>) with a team
         embedding. A single 4-head Transformer layer attends across all tokens; the ball token and each team's
         mean token then feed a bidirectional LSTM over 10 s windows. The logit
         <code>½[f(x) − f(swap x)]</code> is antisymmetric by construction.</p>
-      <p>Trained on the degraded DFL bench only (AdamW, one-cycle, 15 epochs, random team swaps and pitch
+      <p lang="es">A 5 fps, un token de balón (6 variables, entre ellas la visibilidad y cuánto hace que se vio) y hasta
+        14 tokens de jugador por equipo (7 variables, del más cercano al balón al más lejano) pasan por un MLP
+        (<code>d = 64</code>) con un embedding de equipo. Una sola capa Transformer de 4 cabezas atiende a todos los
+        tokens; luego el token del balón y el token medio de cada equipo alimentan una LSTM bidireccional sobre
+        ventanas de 10 s. El logit <code>½[f(x) − f(swap x)]</code> es antisimétrico por construcción.</p>
+      <p lang="en">Trained on the degraded DFL bench only (AdamW, one-cycle, 15 epochs, random team swaps and pitch
         mirroring), three seeds are averaged and blended with the boosted head in log-odds
         (<code>w = 0.75</code>, selected out-of-fold; every <code>w &gt; 0</code> improved all 7 matches).</p>
+      <p lang="es">Se entrena solo en el banco DFL degradado (AdamW, one-cycle, 15 épocas, intercambios aleatorios de
+        equipos y espejado del campo); se promedian tres semillas y se mezclan con la cabeza de boosting en log-odds
+        (<code>w = 0.75</code>, elegido fuera de pliegue; cualquier <code>w &gt; 0</code> mejoró los 7 partidos).</p>
       <figure class="tech-fig narrow">
-        <img src="figures/owner_nn.svg" alt="Neural owner head architecture with set attention and bidirectional LSTM">
-        <figcaption><strong>Neural owner head.</strong> Set attention over ball and player tokens per 5 Hz step,
+        <img src="figures/owner_nn.svg" alt="Neural owner head architecture with set attention and bidirectional LSTM"
+          data-es-alt="Arquitectura de la cabeza neuronal de dueño, con atención sobre conjuntos y LSTM bidireccional">
+        <figcaption lang="en"><strong>Neural owner head.</strong> Set attention over ball and player tokens per 5 Hz step,
           followed by a bidirectional LSTM over 10 s windows.</figcaption>
+        <figcaption lang="es"><strong>Cabeza neuronal de dueño.</strong> Atención sobre los tokens del balón y de los
+          jugadores en cada paso a 5 Hz, seguida de una LSTM bidireccional sobre ventanas de 10 s.</figcaption>
       </figure>
     </section>
 
     <section class="tech-sec">
-      <h2>4. Sequence decoding: 4-state HSMM &amp; owner-change bonus</h2>
-      <p>A four-state hidden semi-Markov model pairs live states (<code>LH</code>, <code>LA</code>) with dead
+      <h2><span lang="en">4. Sequence decoding: 4-state HSMM &amp; owner-change bonus</span><span lang="es">4. Decodificación de secuencias: HSMM de 4 estados y bonificación por cambio de dueño</span></h2>
+      <p lang="en">A four-state hidden semi-Markov model pairs live states (<code>LH</code>, <code>LA</code>) with dead
         states (<code>DH</code>, <code>DA</code>) that remember the last owner while both emitting
         <code>D</code>. Emissions use tempered log-likelihood ratios (<code>α = 1</code> for alive,
         <code>β = 0.75</code> for blended owner <code>r'</code>) against bench live prior <code>π</code>.
         Each state enforces a minimum duration via explicit sub-states plus a geometric tail:
         <strong>live ≥ 2.5 s</strong>, <strong>dead ≥ 4.0 s</strong>. Viterbi decodes each half.</p>
-      <p>Because short possessions were still occasionally merged, direct live switches
+      <p lang="es">Un modelo semi-Markov oculto de cuatro estados combina estados vivos (<code>LH</code>,
+        <code>LA</code>) con estados muertos (<code>DH</code>, <code>DA</code>) que recuerdan al último dueño, aunque
+        ambos emiten <code>D</code>. Las emisiones usan razones de log-verosimilitud atemperadas (<code>α = 1</code>
+        para vivo, <code>β = 0.75</code> para el dueño mezclado <code>r'</code>) frente al prior de juego vivo del
+        banco, <code>π</code>. Cada estado impone una duración mínima con subestados explícitos más una cola
+        geométrica: <strong>vivo ≥ 2.5 s</strong>, <strong>muerto ≥ 4.0 s</strong>. Viterbi decodifica cada tiempo.</p>
+      <p lang="en">Because short possessions were still occasionally merged, direct live switches
         <code>LH → LA</code> gain a log-score bonus <code>γ + b·max(0, z̄⁻ − z̄⁺)</code> (with
         <code>γ = 4, b = 2</code>) where <code>z̄∓</code> are the mean owner logits over the 2 s before and
         after the cut — and the exact mirror term for <code>LA → LH</code>.</p>
+      <p lang="es">Como todavía se fusionaban a veces posesiones cortas, los cambios directos en juego vivo
+        <code>LH → LA</code> reciben una bonificación en log-puntuación <code>γ + b·max(0, z̄⁻ − z̄⁺)</code> (con
+        <code>γ = 4, b = 2</code>), donde <code>z̄∓</code> son los logits medios de dueño en los 2 s anteriores y
+        posteriores al corte, y el término espejo exacto para <code>LA → LH</code>.</p>
       <figure class="tech-fig compact">
-        <img src="figures/hmm.svg" alt="Four-state hidden semi-Markov model transition diagram">
-        <figcaption><strong>Four-state HSMM.</strong> Live states switch directly or enter dead ball; after a
+        <img src="figures/hmm.svg" alt="Four-state hidden semi-Markov model transition diagram"
+          data-es-alt="Diagrama de transiciones del modelo semi-Markov oculto de cuatro estados">
+        <figcaption lang="en"><strong>Four-state HSMM.</strong> Live states switch directly or enter dead ball; after a
           stoppage either team can restart.</figcaption>
+        <figcaption lang="es"><strong>HSMM de cuatro estados.</strong> Los estados vivos cambian directamente o pasan a
+          juego detenido; tras una parada, cualquiera de los dos equipos puede reanudar.</figcaption>
       </figure>
     </section>
 
     <section class="tech-sec">
-      <h2>5. Smart Tagging &amp; video ball fill (WASB + SAHI)</h2>
+      <h2><span lang="en">5. Smart Tagging &amp; video ball fill (WASB + SAHI)</span><span lang="es">5. Smart Tagging y relleno del balón con video (WASB + SAHI)</span></h2>
       <div class="two-col">
         <div class="card">
-          <h3>Smart Tagging (restarts only)</h3>
-          <p>Only <code>SET PIECES</code> windows are used — a restart ends a dead ball, the exact signal
+          <h3><span lang="en">Smart Tagging (restarts only)</span><span lang="es">Smart Tagging (solo reanudaciones)</span></h3>
+          <p lang="en">Only <code>SET PIECES</code> windows are used — a restart ends a dead ball, the exact signal
             tracking misses most — giving three features: inside window, signed time to centre, and team when
             known. Each half's first <code>Kick Off (Start)</code> forces <code>D</code> before it. Tactical
             phase codes have no DFL bench analogue and are excluded.</p>
+          <p lang="es">Solo se usan las ventanas <code>SET PIECES</code>: una reanudación pone fin a un juego detenido,
+            justo la señal que más se le escapa al tracking. Dan tres variables: dentro de la ventana, tiempo con signo
+            hasta su centro y equipo cuando se conoce. El primer <code>Kick Off (Start)</code> de cada tiempo fuerza
+            <code>D</code> antes de él. Los códigos de fase táctica no tienen equivalente en el banco DFL y se
+            excluyen.</p>
         </div>
         <div class="card">
-          <h3>Ball fill from tactical video</h3>
-          <p><strong>WASB</strong> runs inference only (public soccer weights) inside tracking ball gaps ≥ 1 s.
+          <h3><span lang="en">Ball fill from tactical video</span><span lang="es">Relleno del balón con el video táctico</span></h3>
+          <p lang="en"><strong>WASB</strong> runs inference only (public soccer weights) inside tracking ball gaps ≥ 1 s.
             Each frame is tiled into <code>2×2</code> overlapping <code>1024×576</code> crops (SAHI), doubling
             apparent ball size. Detections are projected via homography, filtered geometrically (inside pitch +
             2 m, away from painted centre/penalty spots, temporal support ≤ 40 m/s), and accepted only after
             passing a pre-registered 5 m check (achieved <strong>1.15 m</strong> median on <code>n = 3036</code>
             frames), raising ball coverage from <strong>59.3% to 66.3%</strong>.</p>
+          <p lang="es"><strong>WASB</strong> solo hace inferencia (pesos públicos de fútbol) dentro de los huecos de
+            balón del tracking de ≥ 1 s. Cada fotograma se divide en <code>2×2</code> recortes solapados de
+            <code>1024×576</code> (SAHI), lo que duplica el tamaño aparente del balón. Las detecciones se proyectan con la
+            homografía, se filtran geométricamente (dentro del campo + 2 m, lejos de los puntos pintados del centro y
+            del penalti, soporte temporal ≤ 40 m/s) y solo se aceptan tras pasar una prueba de 5 m fijada de antemano
+            (mediana lograda: <strong>1.15 m</strong> en <code>n = 3036</code> fotogramas). Así la cobertura del balón
+            sube del <strong>59.3% al 66.3%</strong>.</p>
         </div>
       </div>
     </section>
 
     <section class="tech-sec">
-      <h2>6. Evaluation, training data &amp; possession rules</h2>
-      <p>Every model change is evaluated leave-one-match-out across the 7 Sportec Open DFL matches (1.0 M
+      <h2><span lang="en">6. Evaluation, training data &amp; possession rules</span><span lang="es">6. Evaluación, datos de entrenamiento y reglas de posesión</span></h2>
+      <p lang="en">Every model change is evaluated leave-one-match-out across the 7 Sportec Open DFL matches (1.0 M
         frames, 25 Hz TRACAB), each copied twice and synthetically degraded (20–60% missing ball in 0.5–4 s
         gaps biased toward aerial balls, crowds and stoppages; 2–15% missing players; 5–50 cm noise; phantom
         balls; simulated Smart Tagging with 20–90% recall and jitter). A change is adopted only if it raises the
         mean <em>and</em> wins on at least 5 of 7 matches.</p>
+      <p lang="es">Cada cambio del modelo se evalúa dejando un partido fuera, sobre los 7 partidos de Sportec Open DFL
+        (1.0 M de fotogramas, TRACAB a 25 Hz), cada uno copiado dos veces y degradado sintéticamente (20–60% de balón
+        ausente en huecos de 0.5–4 s, más frecuentes en balones aéreos, aglomeraciones y paradas; 2–15% de jugadores
+        ausentes; 5–50 cm de ruido; balones fantasma; Smart Tagging simulado con 20–90% de recall y desfase). Un cambio
+        solo se adopta si sube la media <em>y</em> gana en al menos 5 de los 7 partidos.</p>
       <div class="table-wrap">
         <table class="tech-table">
           <thead>
-            <tr><th>Version</th><th>Change</th><th>Bench spellF1</th><th>Bench macroF1</th></tr>
+            <tr><th><span lang="en">Version</span><span lang="es">Versión</span></th><th><span lang="en">Change</span><span lang="es">Cambio</span></th><th><span lang="en">Bench spellF1</span><span lang="es">spellF1 banco</span></th><th><span lang="en">Bench macroF1</span><span lang="es">macroF1 banco</span></th></tr>
           </thead>
           <tbody>
-            <tr><td><code>baseline_smooth50</code></td><td>Organisers' baseline</td><td>0.182</td><td>0.484</td></tr>
-            <tr><td><code>v1</code></td><td>Boosted heads + HSMM</td><td>0.544</td><td>—</td></tr>
-            <tr><td><code>v6</code></td><td>71 features, pseudo-tags, decoder grid</td><td>0.605</td><td>0.876</td></tr>
-            <tr><td><code>v7</code></td><td>+ Neural owner head (wins 7/7 matches)</td><td>0.655</td><td>0.888</td></tr>
-            <tr><td><code>v8</code></td><td>+ Video ball fill (public 5-min window only*)</td><td>0.671*</td><td>0.891*</td></tr>
-            <tr class="hi"><td><code>v9 (submitted)</code></td><td>+ Re-tuned decoder &amp; owner-change bonus (5/7)</td><td><strong>0.665</strong></td><td><strong>0.890</strong></td></tr>
+            <tr><td><code>baseline_smooth50</code></td><td><span lang="en">Organisers' baseline</span><span lang="es">Baseline de los organizadores</span></td><td>0.182</td><td>0.484</td></tr>
+            <tr><td><code>v1</code></td><td><span lang="en">Boosted heads + HSMM</span><span lang="es">Cabezas de boosting + HSMM</span></td><td>0.544</td><td>—</td></tr>
+            <tr><td><code>v6</code></td><td><span lang="en">71 features, pseudo-tags, decoder grid</span><span lang="es">71 variables, pseudoetiquetas, rejilla del decodificador</span></td><td>0.605</td><td>0.876</td></tr>
+            <tr><td><code>v7</code></td><td><span lang="en">+ Neural owner head (wins 7/7 matches)</span><span lang="es">+ Cabeza neuronal de dueño (gana 7/7 partidos)</span></td><td>0.655</td><td>0.888</td></tr>
+            <tr><td><code>v8</code></td><td><span lang="en">+ Video ball fill (public 5-min window only*)</span><span lang="es">+ Relleno del balón con video (solo ventana pública de 5 min*)</span></td><td>0.671*</td><td>0.891*</td></tr>
+            <tr class="hi"><td><code><span lang="en">v9 (submitted)</span><span lang="es">v9 (enviada)</span></code></td><td><span lang="en">+ Re-tuned decoder &amp; owner-change bonus (5/7)</span><span lang="es">+ Decodificador reajustado y bonificación por cambio de dueño (5/7)</span></td><td><strong>0.665</strong></td><td><strong>0.890</strong></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="table-note">*The DFL bench has no video; on the public 5-minute window v7 scores 0.650 / 0.866,
+      <p class="table-note" lang="en">*The DFL bench has no video; on the public 5-minute window v7 scores 0.650 / 0.866,
         v8 scores 0.671 / 0.891, and v9 reaches <strong>0.752 spellF1 / 0.899 macroF1</strong>. Oracle
         diagnostics on v6 show +0.20 from a perfect owner, +0.07 from a perfect ball (vision ceiling), and +0.05
         from a perfect alive/dead signal.</p>
+      <p class="table-note" lang="es">*El banco DFL no tiene video; en la ventana pública de 5 minutos v7 obtiene
+        0.650 / 0.866, v8 0.671 / 0.891 y v9 llega a <strong>0.752 de spellF1 / 0.899 de macroF1</strong>. Los
+        diagnósticos con oráculo sobre v6 dan +0.20 con un dueño perfecto, +0.07 con un balón perfecto (techo de la
+        visión) y +0.05 con una señal vivo/muerto perfecta.</p>
       <figure class="tech-fig narrow">
-        <img src="figures/results.svg" alt="Benchmark progression across versions and public window comparison">
-        <figcaption><strong>Results.</strong> Left: leave-one-match-out bench spellF1 by version against v6
+        <img src="figures/results.svg" alt="Benchmark progression across versions and public window comparison"
+          data-es-alt="Evolución del banco por versión y comparación en la ventana pública">
+        <figcaption lang="en"><strong>Results.</strong> Left: leave-one-match-out bench spellF1 by version against v6
           with an oracle owner. Right: public 5-minute window (17 possessions).</figcaption>
+        <figcaption lang="es"><strong>Resultados.</strong> Izquierda: spellF1 del banco dejando un partido fuera, por
+          versión, frente a v6 con un dueño oráculo. Derecha: ventana pública de 5 minutos (17 posesiones).</figcaption>
       </figure>
 
       <div class="two-col">
         <div class="card">
-          <h3>Possession rules implemented</h3>
+          <h3><span lang="en">Possession rules implemented</span><span lang="es">Reglas de posesión implementadas</span></h3>
           <ul>
-            <li><strong>Controlled switch:</strong> a live change counts only if the new team keeps the ball for ≥ 2 s; brief touches, deflections and lost aerial duels revert to the prior team.</li>
-            <li><strong>Restarts:</strong> the restarting team owns the ball immediately after dead ball; each half is dead until kick-off.</li>
-            <li><strong>Abstention:</strong> <code>X</code> only outside the two halves, never on graded frames.</li>
+            <li lang="en"><strong>Controlled switch:</strong> a live change counts only if the new team keeps the ball for ≥ 2 s; brief touches, deflections and lost aerial duels revert to the prior team.</li>
+            <li lang="es"><strong>Cambio controlado:</strong> un cambio en juego vivo solo cuenta si el nuevo equipo conserva el balón ≥ 2 s; los toques breves, los desvíos y los duelos aéreos perdidos vuelven al equipo anterior.</li>
+            <li lang="en"><strong>Restarts:</strong> the restarting team owns the ball immediately after dead ball; each half is dead until kick-off.</li>
+            <li lang="es"><strong>Reanudaciones:</strong> el equipo que reanuda tiene el balón justo después del juego detenido; cada tiempo está detenido hasta el saque inicial.</li>
+            <li lang="en"><strong>Abstention:</strong> <code>X</code> only outside the two halves, never on graded frames.</li>
+            <li lang="es"><strong>Abstención:</strong> <code>X</code> solo fuera de los dos tiempos, nunca en fotogramas evaluados.</li>
           </ul>
         </div>
         <div class="card">
-          <h3>Known limitations &amp; next steps</h3>
+          <h3><span lang="en">Known limitations &amp; next steps</span><span lang="es">Limitaciones conocidas y próximos pasos</span></h3>
           <ul>
-            <li><strong>Long ball gaps:</strong> the challenge tracking loses the ball for a median of ~10 s (up to 221 s vs 0.5–4 s on the bench); video fills 17% of gap frames.</li>
-            <li><strong>Merged possessions:</strong> still the main error mode (~345 predicted vs ~390 true per match; 98% of merges are direct H↔A switches).</li>
-            <li><strong>Future work:</strong> touch head trained on DFL events, pass/duel switch labels instead of the 2 s rule, and temporal tracking of vision ball candidates.</li>
+            <li lang="en"><strong>Long ball gaps:</strong> the challenge tracking loses the ball for a median of ~10 s (up to 221 s vs 0.5–4 s on the bench); video fills 17% of gap frames.</li>
+            <li lang="es"><strong>Huecos largos de balón:</strong> el tracking del reto pierde el balón una mediana de ~10 s (hasta 221 s, frente a 0.5–4 s en el banco); el video rellena el 17% de los fotogramas de esos huecos.</li>
+            <li lang="en"><strong>Merged possessions:</strong> still the main error mode (~345 predicted vs ~390 true per match; 98% of merges are direct H↔A switches).</li>
+            <li lang="es"><strong>Posesiones fusionadas:</strong> siguen siendo el error principal (~345 predichas frente a ~390 reales por partido; el 98% de las fusiones son cambios directos H↔A).</li>
+            <li lang="en"><strong>Future work:</strong> touch head trained on DFL events, pass/duel switch labels instead of the 2 s rule, and temporal tracking of vision ball candidates.</li>
+            <li lang="es"><strong>Trabajo futuro:</strong> una cabeza de toques entrenada con los eventos DFL, etiquetas de cambio por pase o duelo en lugar de la regla de 2 s, y seguimiento temporal de los candidatos a balón de la visión.</li>
           </ul>
         </div>
       </div>
@@ -300,81 +399,101 @@
     </section>
 
     <section class="tech-sec" id="explain">
-      <h2>7. Inside the model, on the seven open matches</h2>
-      <p>The seven DFL matches the player shows, each one predicted by a model that never saw it.</p>
+      <h2><span lang="en">7. Inside the model, on the seven open matches</span><span lang="es">7. Dentro del modelo, en los siete partidos abiertos</span></h2>
+      <p lang="en">The seven DFL matches the player shows, each one predicted by a model that never saw it.</p>
+      <p lang="es">Los siete partidos DFL que muestra el reproductor, cada uno predicho por un modelo que nunca lo vio.</p>
 
-      <h3>How often it is right, and what it confuses</h3>
-      <p class="muted">Read a row: what really happened, then what the model said.</p>
+      <h3><span lang="en">How often it is right, and what it confuses</span><span lang="es">Cuánto acierta y qué confunde</span></h3>
+      <p class="muted"><span lang="en">Read a row: what really happened, then what the model said.</span><span lang="es">Cada fila: lo que pasó de verdad y, en las columnas, lo que dijo el modelo.</span></p>
       <table id="confusion" class="confusion"></table>
       <p id="confusion-line"></p>
 
-      <h3>When it is wrong, it is usually just a moment off</h3>
-      <p class="muted">Time from the nearest real change, for every wrong frame.</p>
+      <h3><span lang="en">When it is wrong, it is usually just a moment off</span><span lang="es">Cuando se equivoca, suele ser solo por un momento</span></h3>
+      <p class="muted"><span lang="en">Time from the nearest real change, for every wrong frame.</span><span lang="es">Distancia al cambio real más cercano, para cada fotograma equivocado.</span></p>
       <ol id="timing" class="shap timing"></ol>
       <p id="timing-line"></p>
 
-      <h3>Where it struggles</h3>
-      <p class="muted">How often it is wrong in each situation (share of match time in brackets).</p>
+      <h3><span lang="en">Where it struggles</span><span lang="es">Dónde le cuesta</span></h3>
+      <p class="muted"><span lang="en">How often it is wrong in each situation (share of match time in brackets).</span><span lang="es">Con qué frecuencia se equivoca en cada situación (entre paréntesis, la parte del tiempo de partido).</span></p>
       <ol id="trust-situ" class="shap timing situ"></ol>
       <p id="situ-line"></p>
 
-      <h3>Match by match</h3>
+      <h3><span lang="en">Match by match</span><span lang="es">Partido a partido</span></h3>
       <table id="per-match" class="tech-table per-match"></table>
 
-      <h3>The model in two rules</h3>
-      <p class="muted">A small decision tree that imitates the model's "Who has it?".</p>
+      <h3><span lang="en">The model in two rules</span><span lang="es">El modelo en dos reglas</span></h3>
+      <p class="muted"><span lang="en">A small decision tree that imitates the model's "Who has it?".</span><span lang="es">Un pequeño árbol de decisión que imita el «¿Quién lo tiene?» del modelo.</span></p>
       <ol id="rules" class="rules"></ol>
       <p id="rules-line"></p>
-      <details class="how"><summary>How this is computed</summary><p id="rules-how"></p></details>
+      <details class="how"><summary><span lang="en">How this is computed</span><span lang="es">Cómo se calcula</span></summary><p id="rules-how"></p></details>
 
-      <h3>From frames to possessions</h3>
+      <h3><span lang="en">From frames to possessions</span><span lang="es">De fotogramas a posesiones</span></h3>
       <p id="decode-line"></p>
-      <p class="muted">Drag the chart to pick a moment: below, what the neural network (three quarters of the
+      <p class="muted" lang="en">Drag the chart to pick a moment: below, what the neural network (three quarters of the
         ownership estimate) sees then, and which players pushed its answer. The sliders change the decoder.</p>
+      <p class="muted" lang="es">Arrastra el gráfico para elegir un momento: abajo, lo que ve entonces la red neuronal
+        (tres cuartas partes de la estimación de quién tiene el balón) y qué jugadores empujaron su respuesta. Los
+        deslizadores cambian el decodificador.</p>
       <div class="explorer">
         <div class="explorer-top">
           <canvas id="decode" class="multiples" tabindex="0" role="slider" aria-valuemin="0"
-            aria-label="Forty seconds of one match: per-frame guess, decoded sequence and truth. Drag or use the arrow keys to pick the moment explained below"></canvas>
+            aria-label="Forty seconds of one match: per-frame guess, decoded sequence and truth. Drag or use the arrow keys to pick the moment explained below"
+            data-es-aria-label="Cuarenta segundos de un partido: estimación por fotograma, secuencia decodificada y realidad. Arrastra o usa las flechas para elegir el momento que se explica abajo"></canvas>
           <p id="decode-key" class="key"></p>
         </div>
         <div class="whatif">
-          <label><span>Shortest possession</span> <b id="wi-live-v"></b><input type="range" id="wi-live" min="0" max="5" step="1"></label>
-          <label><span>Shortest stoppage</span> <b id="wi-dead-v"></b><input type="range" id="wi-dead" min="0" max="5" step="1"></label>
-          <label><span>Bonus for a direct change of owner</span> <b id="wi-gamma-v"></b><input type="range" id="wi-gamma" min="0" max="5" step="1"></label>
-          <button type="button" id="wi-reset">Reset</button>
+          <label><span lang="en">Shortest possession</span><span lang="es">Posesión más corta</span> <b id="wi-live-v"></b><input type="range" id="wi-live" min="0" max="5" step="1"></label>
+          <label><span lang="en">Shortest stoppage</span><span lang="es">Parada más corta</span> <b id="wi-dead-v"></b><input type="range" id="wi-dead" min="0" max="5" step="1"></label>
+          <label><span lang="en">Bonus for a direct change of owner</span><span lang="es">Bonificación por cambio de dueño</span> <b id="wi-gamma-v"></b><input type="range" id="wi-gamma" min="0" max="5" step="1"></label>
+          <button type="button" id="wi-reset"><span lang="en">Reset</span><span lang="es">Restablecer</span></button>
         </div>
         <p id="whatif-line"></p>
         <div id="nn" class="nn-panel" hidden>
           <div>
-            <p class="wf-pick">What the network sees at <span id="wf-clock"></span></p>
-            <canvas id="nn-pitch" aria-label="What the neural network sees at the chosen moment"></canvas>
+            <p class="wf-pick"><span lang="en">What the network sees at</span><span lang="es">Lo que ve la red en</span> <span id="wf-clock"></span></p>
+            <canvas id="nn-pitch" aria-label="What the neural network sees at the chosen moment"
+              data-es-aria-label="Lo que ve la red neuronal en el momento elegido"></canvas>
             <p id="nn-key" class="key"></p>
           </div>
           <div>
-            <p class="wf-pick">Which players pushed its answer, and toward which team</p>
+            <p class="wf-pick"><span lang="en">Which players pushed its answer, and toward which team</span><span lang="es">Qué jugadores empujaron su respuesta, y hacia qué equipo</span></p>
             <div id="nn-waterfall" class="waterfall"></div>
           </div>
         </div>
       </div>
-      <details class="how"><summary>How this is computed</summary>
-        <p>The sliders change the decoder's settings; every combination is decoded in advance on all seven matches,
+      <details class="how"><summary><span lang="en">How this is computed</span><span lang="es">Cómo se calcula</span></summary>
+        <p lang="en">The sliders change the decoder's settings; every combination is decoded in advance on all seven matches,
           with the rest of the model as shipped. The settings were chosen on these same matches, so this shows how
           sensitive the result is, not how it would do on a new match.</p>
-        <p>The network never sees names or shirt numbers: only the ball and the players, sorted by distance to it.
+        <p lang="es">Los deslizadores cambian los ajustes del decodificador; cada combinación se decodifica de antemano en
+          los siete partidos, con el resto del modelo tal como se entregó. Los ajustes se eligieron en estos mismos
+          partidos, así que esto muestra cuán sensible es el resultado, no cómo le iría en un partido nuevo.</p>
+        <p lang="en">The network never sees names or shirt numbers: only the ball and the players, sorted by distance to it.
           The pitch is the degraded tracking it gets (as in "What the model sees"): missing players, noise and
           sometimes a phantom ball (drag to 48:18 to see one in the corner). Halos: how strongly each player's group
           pushes, in the colour of the team it pushes toward.</p>
-        <p>Exact Shapley values (Shapley, 1953; SHAP, Lundberg &amp; Lee, 2017) of the network's log-odds with eight
+        <p lang="es">La red nunca ve nombres ni dorsales: solo el balón y los jugadores, ordenados por su distancia a él.
+          El campo es el tracking degradado que recibe (como en «Lo que ve el modelo»): jugadores ausentes, ruido y a
+          veces un balón fantasma (arrastra hasta 48:18 para ver uno en la esquina). Halos: cuánto empuja el grupo de
+          cada jugador, en el color del equipo hacia el que empuja.</p>
+        <p lang="en">Exact Shapley values (Shapley, 1953; SHAP, Lundberg &amp; Lee, 2017) of the network's log-odds with eight
           "players": for each team, the nearest player to the ball, the 2nd, the 3rd–5th and the rest. A group that
           does not play is hidden, as the network already does with missing players; with nobody on the pitch it says
           exactly 50/50, and the eight values add up to its answer. Bars are in log-odds (+1 multiplies the odds by
           about 2.7); the axis shows the probability. These are the three networks trained on all seven matches (on
           this match they agree with the out-of-fold ones to a correlation of 0.998); the curve above also blends in
-          the boosted trees, so the two can differ slightly.</p></details>
+          the boosted trees, so the two can differ slightly.</p>
+        <p lang="es">Valores de Shapley exactos (Shapley, 1953; SHAP, Lundberg y Lee, 2017) de los log-odds de la red,
+          con ocho «jugadores»: para cada equipo, el jugador más cercano al balón, el 2.º, del 3.º al 5.º y el resto. Un
+          grupo que no juega se oculta, como la red ya hace con los jugadores ausentes; sin nadie en el campo dice
+          exactamente 50/50, y los ocho valores suman su respuesta. Las barras están en log-odds (+1 multiplica la razón
+          de probabilidades por unas 2.7); el eje muestra la probabilidad. Son las tres redes entrenadas con los siete
+          partidos (en este partido coinciden con las de fuera de pliegue con una correlación de 0.998); la curva de
+          arriba también mezcla los árboles de boosting, así que las dos pueden diferir un poco.</p></details>
 
       <p class="tech-links">
-        <a class="btn-link" href="https://github.com/Snah-s/build_up_viz/blob/main/report/Build_Up_Viz.pdf" target="_blank" rel="noopener">Read full technical PDF ↗</a>
-        <a class="btn-link secondary" href="https://github.com/Snah-s/build_up_viz" target="_blank" rel="noopener">View source code ↗</a>
+        <a class="btn-link" href="https://github.com/Snah-s/build_up_viz/blob/main/report/Build_Up_Viz.pdf" target="_blank" rel="noopener"><span lang="en">Read full technical PDF ↗</span><span lang="es">Leer el PDF técnico completo (en inglés) ↗</span></a>
+        <a class="btn-link secondary" href="https://github.com/Snah-s/build_up_viz" target="_blank" rel="noopener"><span lang="en">View source code ↗</span><span lang="es">Ver el código fuente ↗</span></a>
       </p>
 
     </section>
@@ -382,15 +501,24 @@
 </main>
 
 <footer>
-  <p>Data: Sportec Open DFL — M. Bassek, R. Rein, H. Weber and D. Memmert, “An integrated dataset of
+  <p lang="en">Data: Sportec Open DFL — M. Bassek, R. Rein, H. Weber and D. Memmert, “An integrated dataset of
     spatiotemporal and event data in elite soccer”, <i>Scientific Data</i> 12:195 (2025),
     <a href="https://doi.org/10.6084/m9.figshare.28196177">figshare</a>, CC BY 4.0. Positions shown at
     5 Hz, interpolated.</p>
-  <p>Highlights videos are embedded from YouTube and belong to their owners; they are synced to the
+  <p lang="es">Datos: Sportec Open DFL — M. Bassek, R. Rein, H. Weber y D. Memmert, “An integrated dataset of
+    spatiotemporal and event data in elite soccer”, <i>Scientific Data</i> 12:195 (2025),
+    <a href="https://doi.org/10.6084/m9.figshare.28196177">figshare</a>, CC BY 4.0. Posiciones mostradas a
+    5 Hz, interpoladas.</p>
+  <p lang="en">Highlights videos are embedded from YouTube and belong to their owners; they are synced to the
     tracking against the broadcast clock and match events.</p>
-  <p>Build Up Viz, built for More than a Hack 2027 (Phase 1: ball possession).
+  <p lang="es">Los videos de resúmenes se insertan desde YouTube y pertenecen a sus dueños; se sincronizan con el
+    tracking usando el reloj de la transmisión y los eventos del partido.</p>
+  <p lang="en">Build Up Viz, built for More than a Hack 2027 (Phase 1: ball possession).
     <a href="https://github.com/Snah-s/build_up_viz">Code</a> ·
     <a href="https://github.com/Snah-s/build_up_viz/blob/main/report/Build_Up_Viz.pdf">Technical report (PDF)</a>.</p>
+  <p lang="es">Build Up Viz, hecho para More than a Hack 2027 (Fase 1: posesión del balón).
+    <a href="https://github.com/Snah-s/build_up_viz">Código</a> ·
+    <a href="https://github.com/Snah-s/build_up_viz/blob/main/report/Build_Up_Viz.pdf">Informe técnico (PDF, en inglés)</a>.</p>
 </footer>
 
 <script src="app.js?v=dev"></script>
