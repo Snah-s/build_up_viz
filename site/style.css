@@ -96,6 +96,13 @@ html[lang="en"] body [lang="es"], html[lang="es"] body [lang="en"] { display: no
   border: 0; border-radius: 4px; background: #111;
 }
 .video #yt.yt-off { background: var(--dead); }
+/* big video (#video-big): the video fills the stage, as tall as the screen allows with play and the overview below it */
+html.video-big body.mode-video main { max-width: none; }
+html.video-big body.mode-video .stage { grid-template-columns: minmax(0, 1fr) 280px; grid-template-areas: "video panel" "video pitch"; }
+html.video-big body.mode-video #video { grid-area: video; width: min(100%, calc((100vh - 190px) * 16 / 9)); justify-self: center; }
+html.video-big body.mode-video .panel { grid-area: panel; }
+html.video-big body.mode-video .pitch-wrap { grid-area: pitch; }
+#video-big.on { background: var(--ink); color: #fff; }
 .video-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .panel {

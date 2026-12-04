@@ -227,7 +227,19 @@ function goToClock() {
   seek($("#sync-half").value === "1" ? h1[0] + s * M.fps : h2[0] + (s - 45 * 60) * M.fps);
 }
 
+// Big video: the video takes the stage, the pitch and the panel go to a slim side column. Kept across reloads.
+function setVideoBig(on, scroll = true) {
+  document.documentElement.classList.toggle("video-big", on);
+  localStorage.setItem("videoBig", on ? "1" : "");
+  $("#video-big").classList.toggle("on", on);
+  $("#video-big").setAttribute("aria-pressed", String(on));
+  if (M && MODE !== "tech") { layoutPitch(); layoutTimelines(); draw(); }
+  if (on && scroll) $(".stage").scrollIntoView({ block: "start" });
+}
+
 function bindVideo() {
+  $("#video-big").onclick = () => setVideoBig(!document.documentElement.classList.contains("video-big"));
+  setVideoBig(localStorage.getItem("videoBig") === "1", false);
   $("#video-watch").onclick = () => { if (yt && ytReady) { yt.seekTo(videoAtFrame(t), true); yt.playVideo(); } };
   if (!SYNC) return;
   $("#mark-live").onclick = () => addMark(true);

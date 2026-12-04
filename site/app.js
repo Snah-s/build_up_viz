@@ -365,7 +365,8 @@ function drawPitch() {
   if (!P || !pitchBg) return;
   const { ctx, k } = P;
   ctx.drawImage(pitchBg, 0, 0, P.w, P.h);
-  const r = Math.max(7, 1.05 * k);
+  // A disc is ~1 m across, at least 7 px; on a small pitch (big video) the floor shrinks with it, or the discs overlap.
+  const r = Math.max(Math.min(7, 1.5 * k), 1.05 * k);
   ctx.font = `700 ${Math.round(r)}px system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
